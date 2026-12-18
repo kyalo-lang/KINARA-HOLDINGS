@@ -47,7 +47,9 @@ service cloud.firestore {
         isSignedIn()
         && request.auth.uid == uid
         && isBranchActive(resource.data.branchId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photoUrl', 'photoUpdatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'phone', 'gender', 'workLocation', 'photoUrl', 'photoUpdatedAt', 'profileUpdatedAt'
+        ])
       );
     }
 

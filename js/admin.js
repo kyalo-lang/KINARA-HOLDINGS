@@ -10,7 +10,42 @@
   const UI = window.KNR_UI;
 
   const ctx = await UI.requireAuth({ requiredRole: "admin", activePage: "admin" });
-  if (!ctx) return;
+  if (!ctx) {
+    const gate = document.getElementById("owner-login-gate");
+    if (gate) {
+      gate.classList.remove("hidden");
+      const errBox = document.getElementById("owner-login-err");
+      const loginForm = document.getElementById("owner-login-form");
+      const btn = document.getElementById("owner-login-btn");
+      loginForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        errBox.classList.add("hidden");
+        btn.disabled = true;
+        btn.textContent = "Unlocking...";
+        try {
+          const user = await SVC.login(
+            document.getElementById("owner-email").value,
+            document.getElementById("owner-password").value
+          );
+          if (user.role !== "admin") {
+            await SVC.logout();
+            throw new Error("This route is restricted to the Owner Admin account.");
+          }
+          window.location.reload();
+        } catch (err) {
+          errBox.textContent = err.message || "Invalid Owner credentials.";
+          errBox.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Unlock Owner Dashboard";
+        }
+      });
+    }
+    return;
+  }
+
+  const dashShell = document.getElementById("owner-dashboard-shell");
+  if (dashShell) dashShell.classList.remove("hidden");
 
   const adminUser = ctx.user;
   let activeBranchId = CFG.activeBranchId;
@@ -748,6 +783,35 @@
       UI.showToast(err.message || "Seed failed.", "error");
     }
   });
+
+  // Password Management
+  const ownerPassBtn = document.getElementById("update-owner-pass-btn");
+  if (ownerPassBtn) {
+    ownerPassBtn.addEventListener("click", async function () {
+      const inp = document.getElementById("new-owner-pass");
+      try {
+        const res = await SVC.adminUpdatePassword("admin", inp.value);
+        inp.value = "";
+        UI.showToast(res.message, "success");
+      } catch (err) {
+        UI.showToast(err.message || "Could not update Owner password.", "error");
+      }
+    });
+  }
+
+  const mgrPassBtn = document.getElementById("update-mgr-pass-btn");
+  if (mgrPassBtn) {
+    mgrPassBtn.addEventListener("click", async function () {
+      const inp = document.getElementById("new-mgr-pass");
+      try {
+        const res = await SVC.adminUpdatePassword("manager", inp.value);
+        inp.value = "";
+        UI.showToast(res.message, "success");
+      } catch (err) {
+        UI.showToast(err.message || "Could not update Manager password.", "error");
+      }
+    });
+  }
 
   await loadBranchData();
 })();

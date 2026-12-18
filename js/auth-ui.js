@@ -35,8 +35,11 @@
     const activePage = options.activePage || "";
     const isAdmin = options.role === "admin";
 
+    const isAdminSubdir = global.location.pathname.includes("/admin");
+    const prefix = isAdminSubdir ? "../" : "";
+
     const navHtml = isAdmin
-      ? `<a href="admin.html" class="nav-link ${activePage === "admin" ? "active" : ""}">Owner Dashboard</a>`
+      ? `<a href="${prefix}admin/" class="nav-link ${activePage === "admin" ? "active" : ""}">Owner Dashboard</a>`
       : `
         <a href="manager.html" class="nav-link ${activePage === "manager" ? "active" : ""}">Manager</a>
         <a href="stock.html" class="nav-link ${activePage === "stock" ? "active" : ""}">Stock</a>
@@ -49,7 +52,7 @@
 
     header.innerHTML = `
       <div class="top-header-inner">
-        <a href="${isAdmin ? "admin.html" : "manager.html"}" class="brand-lockup">
+        <a href="${isAdmin ? (prefix + "admin/") : "manager.html"}" class="brand-lockup">
           <img src="${SVC.escapeHtml(CFG.logoUrl)}" alt="KNR Group Logo" class="brand-logo" />
           <div class="brand-text">
             <span class="brand-title">${SVC.escapeHtml(CFG.brandName)}</span>
@@ -70,7 +73,7 @@
     if (logoutBtn) {
       logoutBtn.addEventListener("click", async function () {
         await SVC.logout();
-        global.location.href = "index.html";
+        global.location.href = isAdmin ? (prefix + "admin/") : (prefix + "index.html");
       });
     }
   }
@@ -96,19 +99,23 @@
 
   async function requireAuth(options) {
     const requiredRole = options.requiredRole; // "manager" or "admin"
+    const isAdminSubdir = global.location.pathname.includes("/admin");
+    const prefix = isAdminSubdir ? "../" : "";
     const user = await SVC.getCurrentUser();
     if (!user) {
-      global.location.href = "index.html";
+      if (requiredRole === "admin") {
+        return null; // admin/index.html renders its own private Owner Login Gate
+      }
+      global.location.href = prefix + "index.html";
       return null;
     }
     if (requiredRole === "admin" && user.role !== "admin") {
-      global.location.href = "manager.html";
+      global.location.href = prefix + "manager.html";
       return null;
     }
     if (requiredRole === "manager") {
       if (user.role === "admin") {
-        // Admins visiting manager routes are redirected to Admin Dashboard
-        global.location.href = "admin.html";
+        global.location.href = "admin/";
         return null;
       }
       if (user.branchId && user.branchId !== CFG.activeBranchId) {
@@ -132,10 +139,67 @@
         renderKillSwitchLockout(branch);
         return { user: user, branch: branch, lockedByKillSwitch: true };
       }
+      checkAndRender11PmNotice(CFG.activeBranchId);
       return { user: user, branch: branch, lockedByKillSwitch: false };
     }
 
     return { user: user, branch: await SVC.getBranch(CFG.activeBranchId), lockedByKillSwitch: false };
+  }
+
+  async function checkAndRender11PmNotice(branchId) {
+    const main = document.getElementById("knr-main");
+    if (!main) return;
+
+    const meta = CFG.getBranchMeta(branchId);
+    const cutoffHour = Number(meta.dailySubmissionHour) || 23; // 11:00 PM
+
+    async function evaluate() {
+      const now = new Date();
+      const hour = now.getHours();
+      const todayKey = SVC.getTodayDateKey();
+      const existingBanner = document.getElementById("knr-11pm-notice");
+
+      if (hour < cutoffHour) {
+        if (existingBanner) existingBanner.remove();
+        return;
+      }
+
+      const todayReport = await SVC.getDailyReport(branchId, todayKey);
+      if (todayReport) {
+        if (existingBanner) existingBanner.remove();
+        return;
+      }
+
+      if (!existingBanner) {
+        const banner = document.createElement("div");
+        banner.id = "knr-11pm-notice";
+        banner.className = "reminder-11pm";
+        banner.innerHTML = `
+          <div>
+            <strong>11:00 PM Daily Submission Notice</strong>
+            <div class="text-xs mt-1">
+              Today's revenues for <strong>${SVC.escapeHtml(meta.branchName)}</strong> (${SVC.escapeHtml(todayKey)}) have not been submitted &amp; locked yet.
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <a href="daily-report.html" class="btn btn-gold btn-sm">Submit Today's Report</a>
+          </div>
+        `;
+        main.insertBefore(banner, main.firstChild);
+
+        if ("Notification" in global && global.Notification.permission === "granted") {
+          try {
+            new global.Notification("KINARA HOLDINGS 1 — 11:00 PM Notice", {
+              body: "Please submit and lock today's daily revenue report (" + todayKey + ").",
+              icon: CFG.logoUrl
+            });
+          } catch (e) { /* ignore */ }
+        }
+      }
+    }
+
+    await evaluate();
+    setInterval(evaluate, 60000);
   }
 
   function renderKillSwitchLockout(branch) {

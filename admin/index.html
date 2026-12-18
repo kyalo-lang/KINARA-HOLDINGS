@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F1115" />
+  <title>Owner Admin Control — KINARA HOLDINGS</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body class="no-bottom-nav">
+  <!-- PRIVATE OWNER LOGIN GATE (shown when not signed in as Owner Admin) -->
+  <section id="owner-login-gate" class="login-shell hidden">
+    <div class="login-card">
+      <img
+        src="https://res.cloudinary.com/duuqawuka/image/upload/f_auto/q_auto/KNR_Group_Corporate_Logo_z2qjpb.png"
+        alt="KINARA HOLDINGS Logo"
+        class="login-logo"
+      />
+      <div style="text-align:center;">
+        <span class="badge badge-gold">Private Executive Access (/admin)</span>
+        <h1 class="text-xl font-bold mt-2">KINARA HOLDINGS Owner</h1>
+        <p class="text-sm text-muted mt-1">Sign in to control prices, stock, locks, passwords &amp; reports</p>
+      </div>
+
+      <div id="owner-login-err" class="banner banner-danger mt-4 hidden"></div>
+
+      <form id="owner-login-form" class="mt-4">
+        <div class="form-group">
+          <label for="owner-email" class="form-label">Owner Admin Email</label>
+          <input
+            type="email"
+            id="owner-email"
+            class="input"
+            value="owner@kinaraholdings.com"
+            autocomplete="username"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="owner-password" class="form-label">Owner Password</label>
+          <input
+            type="password"
+            id="owner-password"
+            class="input"
+            placeholder="Enter Owner Admin password"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+        <button type="submit" id="owner-login-btn" class="btn btn-gold btn-lg btn-block mt-2">
+          Unlock Owner Dashboard
+        </button>
+      </form>
+
+      <p class="text-xs text-muted mt-4" style="text-align:center;">
+        <a href="../index.html" class="text-gold">&larr; Back to KINARA HOLDINGS Public Portal</a>
+      </p>
+    </div>
+  </section>
+
+  <!-- OWNER ADMIN DASHBOARD (shown after Owner Auth) -->
+  <div id="owner-dashboard-shell" class="hidden">
+    <header id="knr-top-header" class="top-header"></header>
+
+    <main id="knr-main" class="container">
+      <!-- Print / PDF Branded Header -->
+      <div class="print-only-header">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <img
+            src="https://res.cloudinary.com/duuqawuka/image/upload/f_auto/q_auto/KNR_Group_Corporate_Logo_z2qjpb.png"
+            alt="KINARA HOLDINGS Corporate Logo"
+          />
+          <div>
+            <h1 style="font-size:1.25rem;font-weight:700;margin:0;">KINARA HOLDINGS (KNR Group)</h1>
+            <div id="print-branch-meta" style="font-size:0.85rem;color:#4B5563;">Branch: KINARA HOLDINGS 1</div>
+          </div>
+        </div>
+        <div style="text-align:right;font-size:0.82rem;color:#374151;">
+          <div id="print-period-label" style="font-weight:700;">Operations &amp; Sales Report</div>
+          <div id="print-generated-at"></div>
+        </div>
+      </div>
+
+      <!-- Top Multi-Group Control Bar + Master Kill-Switch -->
+      <section class="card card-gold mb-4 no-print">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+            <div>
+              <div class="text-xs text-muted">Active Branch Hub</div>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+                <select id="branch-switcher" class="select input-sm" style="width:auto;min-width:200px;" aria-label="Select Branch"></select>
+                <button type="button" id="open-add-branch-btn" class="btn btn-secondary btn-sm">+ Add Branch</button>
+              </div>
+            </div>
+            <div style="border-left:1px solid var(--border-subtle);padding-left:14px;">
+              <div class="text-xs text-muted">Branch Manager</div>
+              <div id="admin-branch-manager" class="text-sm font-semibold mt-1">KNR1 Manager</div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:14px;background:var(--bg-base);padding:10px 14px;border-radius:var(--radius-md);border:1px solid var(--border-subtle);">
+            <div>
+              <div class="text-xs font-bold" style="letter-spacing:0.03em;text-transform:uppercase;">Master Kill-Switch</div>
+              <div id="kill-switch-status" class="text-xs text-emerald">Branch Active (Normal Access)</div>
+            </div>
+            <label class="switch" aria-label="Master Kill-Switch">
+              <input type="checkbox" id="kill-switch-toggle" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin Section Tabs -->
+      <div class="tabs mb-4 no-print" role="tablist">
+        <button type="button" class="tab-btn active" data-admin-tab="reports">Daily, Monthly &amp; Annual Reports</button>
+        <button type="button" class="tab-btn" data-admin-tab="stock">Stock, Costs &amp; Selling Prices</button>
+        <button type="button" class="tab-btn" data-admin-tab="settings">Passwords, Rates &amp; Setup</button>
+      </div>
+
+      <!-- TAB 1: REPORTS & OVERRIDES -->
+      <section id="tab-reports">
+        <div class="card mb-4 no-print">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Report Period &amp; Exports</h2>
+              <p class="card-subtitle">Filter by Day, Month, or Year — export CSV or Print / Save PDF</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="export-csv-btn" class="btn btn-emerald btn-sm">Export CSV</button>
+              <button type="button" id="print-pdf-btn" class="btn btn-gold btn-sm">Print / PDF</button>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+            <div class="form-group" style="margin-bottom:0;min-width:150px;">
+              <label for="filter-mode" class="form-label">Filter Mode</label>
+              <select id="filter-mode" class="select input-sm">
+                <option value="month">Monthly</option>
+                <option value="day">Daily (Specific Date)</option>
+                <option value="year">Annual (Year)</option>
+                <option value="all">All Recorded Dates</option>
+              </select>
+            </div>
+            <div id="filter-day-wrap" class="form-group hidden" style="margin-bottom:0;">
+              <label for="filter-day" class="form-label">Date</label>
+              <input type="date" id="filter-day" class="input input-sm font-mono" />
+            </div>
+            <div id="filter-month-wrap" class="form-group" style="margin-bottom:0;">
+              <label for="filter-month" class="form-label">Month</label>
+              <input type="month" id="filter-month" class="input input-sm font-mono" />
+            </div>
+            <div id="filter-year-wrap" class="form-group hidden" style="margin-bottom:0;">
+              <label for="filter-year" class="form-label">Year</label>
+              <input type="number" id="filter-year" class="input input-sm font-mono" min="2024" max="2040" style="width:110px;" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-4 mb-4">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Revenue</div>
+            <div id="rep-kpi-total" class="kpi-value text-emerald">KES 0</div>
+            <div id="rep-kpi-split" class="kpi-meta">Cash KES 0 • M-Pesa KES 0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Retail Sales</div>
+            <div id="rep-kpi-retail" class="kpi-value text-gold">KES 0</div>
+            <div id="rep-kpi-retail-qty" class="kpi-meta">0 units across 0 reports</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Barbershop (Kinyozi)</div>
+            <div id="rep-kpi-barber" class="kpi-value">KES 0</div>
+            <div id="rep-kpi-barber-qty" class="kpi-meta">0 customers served</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Phone Charging</div>
+            <div id="rep-kpi-charging" class="kpi-value">KES 0</div>
+            <div id="rep-kpi-charging-qty" class="kpi-meta">0 phones charged</div>
+          </div>
+        </div>
+
+        <div class="banner banner-gold mb-4">
+          <div>
+            <strong>Admin-Only Retail Gross Margin (Period):</strong>
+            <span id="rep-retail-margin" class="font-mono font-bold">KES 0</span>
+            <span class="text-xs text-muted" style="margin-left:8px;">(Retail Revenue minus Stock Buying Cost; business expenses kept offline)</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Submitted Daily Reports</h2>
+              <p class="card-subtitle">Click <strong>Edit / Override</strong> on any locked date to adjust quantities or amounts</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th>Retail (Units / KES)</th>
+                  <th>Kinyozi (Count / KES)</th>
+                  <th>Charging (Count / KES)</th>
+                  <th>Cash / M-Pesa</th>
+                  <th>Grand Total</th>
+                  <th class="no-print">Action</th>
+                </tr>
+              </thead>
+              <tbody id="admin-reports-tbody">
+                <tr><td colspan="8" class="text-muted">Loading reports...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: STOCK & PRICING CONTROL -->
+      <section id="tab-stock" class="hidden no-print">
+        <div class="card mb-4">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Stock, Buying Cost &amp; Selling Price Control</h2>
+              <p class="card-subtitle">Admin-only view: Buying Prices and Profit Margins are hidden from the Manager</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="open-add-item-btn" class="btn btn-secondary btn-sm">+ Add Item</button>
+              <button type="button" id="save-all-stock-btn" class="btn btn-gold btn-sm">Save All Price &amp; Qty Edits</button>
+            </div>
+          </div>
+
+          <div class="tabs mb-3">
+            <button type="button" class="tab-btn active" data-stock-tab="moto_hardware">Moto &amp; Hardware (50)</button>
+            <button type="button" class="tab-btn" data-stock-tab="mobile_tech">Mobile &amp; Tech (30)</button>
+            <button type="button" class="tab-btn" data-stock-tab="lifestyle_sundries">Lifestyle &amp; Sundries (10)</button>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <input type="search" id="admin-stock-search" class="input input-sm" style="max-width:320px;" placeholder="Search item, category, or supplier..." />
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <label class="text-xs text-muted" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="only-missing-price" />
+                Needs Selling Price Only
+              </label>
+              <div style="display:flex;align-items:center;gap:6px;background:var(--bg-base);padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border-subtle);">
+                <span class="text-xs text-muted">Quick Markup %:</span>
+                <input type="number" id="markup-pct-input" class="input input-sm font-mono" value="35" min="0" max="500" style="width:70px;min-height:32px;" />
+                <button type="button" id="apply-markup-btn" class="btn btn-secondary btn-sm" style="min-height:32px;">Fill Unpriced</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Item &amp; Category</th>
+                  <th>Unit</th>
+                  <th>Buying Price (KES)</th>
+                  <th>Selling Price (KES)</th>
+                  <th>Unit Margin</th>
+                  <th>Stock Qty</th>
+                </tr>
+              </thead>
+              <tbody id="admin-stock-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PASSWORDS, SERVICE RATES & SETUP -->
+      <section id="tab-settings" class="hidden no-print">
+        <div class="grid grid-2">
+          <!-- Password & Access Control -->
+          <div class="card card-gold">
+            <h2 class="card-title">Password &amp; Access Control</h2>
+            <p class="card-subtitle mb-3">Change your Owner Admin password or update the KNR1 Manager password</p>
+
+            <div class="form-group">
+              <label for="new-owner-pass" class="form-label">Change Owner Admin Password (<code>owner@kinaraholdings.com</code>)</label>
+              <div style="display:flex;gap:8px;">
+                <input type="password" id="new-owner-pass" class="input input-sm" placeholder="New Owner password (min 6 chars)" />
+                <button type="button" id="update-owner-pass-btn" class="btn btn-gold btn-sm">Update</button>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="new-mgr-pass" class="form-label">Set KNR1 Manager Password (<code>knr1.manager@kinaraholdings.com</code>)</label>
+              <div style="display:flex;gap:8px;">
+                <input type="password" id="new-mgr-pass" class="input input-sm" placeholder="New Manager password (min 6 chars)" />
+                <button type="button" id="update-mgr-pass-btn" class="btn btn-emerald btn-sm">Update</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Service Rates Control -->
+          <div class="card">
+            <h2 class="card-title">Service Rates Control</h2>
+            <p class="card-subtitle mb-3">Default per-customer / per-phone rates shown to the Manager on Daily Operations</p>
+            <div class="form-group">
+              <label for="rate-barbershop" class="form-label">Barbershop (Kinyozi) Default Rate (KES)</label>
+              <input type="number" id="rate-barbershop" class="input font-mono" min="0" step="5" />
+            </div>
+            <div class="form-group">
+              <label for="rate-charging" class="form-label">Phone Charging Default Rate (KES)</label>
+              <input type="number" id="rate-charging" class="input font-mono" min="0" step="5" />
+            </div>
+            <button type="button" id="save-rates-btn" class="btn btn-gold">Save Service Rates</button>
+          </div>
+        </div>
+
+        <div class="card mt-4">
+          <h2 class="card-title">Initial Inventory Seeding &amp; Multi-Branch Template</h2>
+          <p class="card-subtitle mb-3">
+            Load the 90 verified items from your workbooks (50 Moto &amp; Hardware, 30 Mobile &amp; Tech, 10 Lifestyle &amp; Sundries — excluding watch holders &amp; expenses).
+          </p>
+          <button type="button" id="seed-inventory-btn" class="btn btn-emerald">
+            Seed / Reset Branch Inventory (90 Items)
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: Edit / Override Locked Daily Report -->
+  <div id="override-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel" style="max-width:740px;">
+      <div class="card-header">
+        <div>
+          <h3 id="override-title" class="card-title">Edit / Override Daily Report</h3>
+          <p class="card-subtitle">Post-submission edits auto-adjust inventory stock &amp; log adminOverride metadata</p>
+        </div>
+        <button type="button" id="close-override-btn" class="btn btn-secondary btn-sm">Cancel</button>
+      </div>
+      <div id="override-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Add New Stock Item -->
+  <div id="add-item-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="card-header">
+        <h3 class="card-title">Add New Stock Item</h3>
+        <button type="button" id="close-add-item-btn" class="btn btn-secondary btn-sm">Cancel</button>
+      </div>
+      <form id="add-item-form">
+        <div class="form-group">
+          <label for="new-item-section" class="form-label">Stock Section</label>
+          <select id="new-item-section" class="select">
+            <option value="moto_hardware">Moto &amp; Hardware Stock</option>
+            <option value="mobile_tech">Mobile &amp; Tech Stock</option>
+            <option value="lifestyle_sundries">Lifestyle &amp; Sundries Stock</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="new-item-name" class="form-label">Item Name</label>
+          <input type="text" id="new-item-name" class="input" required />
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label for="new-item-category" class="form-label">Category</label>
+            <input type="text" id="new-item-category" class="input" value="General" />
+          </div>
+          <div class="form-group">
+            <label for="new-item-unit" class="form-label">Unit</label>
+            <input type="text" id="new-item-unit" class="input" value="pcs" />
+          </div>
+        </div>
+        <div class="grid grid-3">
+          <div class="form-group">
+            <label for="new-item-qty" class="form-label">Opening Qty</label>
+            <input type="number" id="new-item-qty" class="input font-mono" step="0.5" min="0" value="1" required />
+          </div>
+          <div class="form-group">
+            <label for="new-item-buy" class="form-label">Buying Price (KES)</label>
+            <input type="number" id="new-item-buy" class="input font-mono" step="0.5" min="0" value="0" required />
+          </div>
+          <div class="form-group">
+            <label for="new-item-sell" class="form-label">Selling Price (KES)</label>
+            <input type="number" id="new-item-sell" class="input font-mono" step="1" min="0" value="0" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-gold btn-block">Save New Stock Item</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Register New Branch -->
+  <div id="add-branch-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="card-header">
+        <h3 class="card-title">Register New KINARA HOLDINGS Branch</h3>
+        <button type="button" id="close-add-branch-btn" class="btn btn-secondary btn-sm">Cancel</button>
+      </div>
+      <form id="add-branch-form">
+        <div class="form-group">
+          <label for="new-branch-id" class="form-label">Branch ID (slug)</label>
+          <input type="text" id="new-branch-id" class="input font-mono" placeholder="e.g. knr_group_2" required />
+        </div>
+        <div class="form-group">
+          <label for="new-branch-name" class="form-label">Branch Display Name</label>
+          <input type="text" id="new-branch-name" class="input" placeholder="e.g. KINARA HOLDINGS 2" required />
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label for="new-branch-mgr" class="form-label">Manager Name</label>
+            <input type="text" id="new-branch-mgr" class="input" />
+          </div>
+          <div class="form-group">
+            <label for="new-branch-phone" class="form-label">Manager Phone</label>
+            <input type="text" id="new-branch-phone" class="input font-mono" placeholder="+2547..." />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-gold btn-block">Create Branch Hub</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/public-catalog-seed.js"></script>
+  <script src="../js/admin-seed.js"></script>
+  <script src="../js/data-service.js"></script>
+  <script src="../js/auth-ui.js"></script>
+  <script src="../js/admin.js"></script>
+</body>
+</html>

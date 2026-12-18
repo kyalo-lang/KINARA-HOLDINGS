@@ -4,39 +4,111 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0F1115" />
-  <title>Manager Profile — KNR Group 1</title>
+  <title>Manager Profile &amp; Instructions — KINARA HOLDINGS 1</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body class="has-bottom-nav">
   <header id="knr-top-header" class="top-header"></header>
 
   <main id="knr-main" class="container">
+    <!-- Top Profile Summary + Cloudinary Photo Upload -->
     <section class="card card-gold">
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:18px;">
         <div id="avatar-wrap">
-          <div class="avatar-placeholder">DM</div>
+          <div class="avatar-placeholder">K1</div>
         </div>
         <div style="flex:1;min-width:220px;">
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-            <span id="branch-pill" class="badge badge-gold">KNR Group 1</span>
+            <span id="branch-pill" class="badge badge-gold">KINARA HOLDINGS 1</span>
             <span class="badge badge-emerald">Branch Manager</span>
+            <span id="gender-pill" class="badge badge-muted hidden"></span>
           </div>
-          <h1 id="mgr-name" class="text-xl font-bold mt-2">Denis Mutinda</h1>
-          <p id="mgr-phone" class="text-sm text-muted font-mono mt-1">+254740718433</p>
+          <h1 id="mgr-name" class="text-xl font-bold mt-2">Complete Your Manager Profile</h1>
+          <p id="mgr-phone" class="text-sm text-muted font-mono mt-1">Phone number not set yet</p>
           <p id="mgr-email" class="text-xs text-muted mt-1"></p>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;min-width:200px;">
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:210px;">
           <label for="photo-file-input" class="btn btn-gold btn-sm" style="cursor:pointer;">
             Upload / Update Photo
           </label>
           <input type="file" id="photo-file-input" accept="image/*" class="sr-only" />
           <span id="upload-status" class="text-xs text-muted" style="text-align:center;">
-            Cloudinary face-cropped avatar
+            Stored in Cloudinary (face-cropped)
           </span>
         </div>
       </div>
     </section>
 
+    <!-- Manager Instructions + Self-Service Profile Form -->
+    <div class="grid grid-2 mt-4">
+      <!-- Operating Instructions -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Manager Operating Instructions</h2>
+            <p class="card-subtitle">Daily workflow for KINARA HOLDINGS 1 (KNR1)</p>
+          </div>
+          <button type="button" id="enable-notif-btn" class="btn btn-secondary btn-sm">Enable 11 PM Alert</button>
+        </div>
+        <ol style="padding-left:18px;display:flex;flex-direction:column;gap:10px;font-size:0.9rem;color:var(--text-secondary);">
+          <li>
+            <strong style="color:var(--text-primary);">Complete Your Profile:</strong>
+            Fill in your Full Name, Phone Number, Gender, and upload your profile photo on the right.
+          </li>
+          <li>
+            <strong style="color:var(--text-primary);">Check Available Stock (<a href="stock.html" class="text-gold">Stock Tab</a>):</strong>
+            View all items in <em>Moto &amp; Hardware</em>, <em>Mobile &amp; Tech</em>, and <em>Lifestyle &amp; Sundries</em> along with Admin Selling Prices (KES).
+          </li>
+          <li>
+            <strong style="color:var(--text-primary);">Record Daily Revenues (<a href="daily-report.html" class="text-gold">Daily Ops Tab</a>):</strong>
+            Record units sold from stock, plus <em>Barbershop (Kinyozi)</em> customers &amp; amounts and <em>Phone Charging</em> counts &amp; amounts (Cash / M-Pesa).
+          </li>
+          <li>
+            <strong style="color:var(--text-primary);">11:00 PM Daily Notice &amp; Lock:</strong>
+            At <strong>11:00 PM</strong>, you will receive an automatic notice if today's report is still open. Tap <strong>Submit Daily Report &amp; Lock</strong> to finalize the day. Once locked, only the Owner Admin can edit figures.
+          </li>
+        </ol>
+      </section>
+
+      <!-- Self-Service Personal Information Form -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Your Personal Information</h2>
+            <p class="card-subtitle">Enter and update your contact details &amp; branch assignment</p>
+          </div>
+        </div>
+        <form id="profile-form">
+          <div class="form-group">
+            <label for="prof-name" class="form-label">Full Name</label>
+            <input type="text" id="prof-name" class="input" placeholder="Enter your full name" required />
+          </div>
+          <div class="grid grid-2">
+            <div class="form-group">
+              <label for="prof-phone" class="form-label">Phone Number</label>
+              <input type="tel" id="prof-phone" class="input font-mono" placeholder="e.g. +2547..." required />
+            </div>
+            <div class="form-group">
+              <label for="prof-gender" class="form-label">Gender</label>
+              <select id="prof-gender" class="select" required>
+                <option value="">Select gender...</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="prof-location" class="form-label">Assigned Branch / Work Location</label>
+            <input type="text" id="prof-location" class="input" placeholder="e.g. KINARA HOLDINGS 1 (KNR1)" required />
+          </div>
+          <button type="submit" id="save-profile-btn" class="btn btn-emerald btn-block">
+            Save Manager Profile
+          </button>
+        </form>
+      </section>
+    </div>
+
+    <!-- KPIs -->
     <section class="grid grid-3 mt-4">
       <div class="kpi-card">
         <div class="kpi-label">Submitted Reports</div>
@@ -57,6 +129,7 @@
       </div>
     </section>
 
+    <!-- Submitted Reports History -->
     <section class="card mt-4">
       <div class="card-header">
         <div>
@@ -105,14 +178,33 @@
       const ctx = await UI.requireAuth({ requiredRole: "manager", activePage: "manager" });
       if (!ctx || ctx.lockedByKillSwitch) return;
 
-      const user = ctx.user;
+      let user = ctx.user;
       const branch = ctx.branch;
       const branchMeta = CFG.getBranchMeta(CFG.activeBranchId);
 
-      document.getElementById("branch-pill").textContent = branch.branchName || branchMeta.branchName;
-      document.getElementById("mgr-name").textContent = user.name || branchMeta.managerName;
-      document.getElementById("mgr-phone").textContent = user.phone || branchMeta.managerPhone;
-      document.getElementById("mgr-email").textContent = user.email || "";
+      function refreshProfileCard() {
+        document.getElementById("branch-pill").textContent =
+          user.workLocation || branch.branchName || branchMeta.branchName;
+        document.getElementById("mgr-name").textContent =
+          user.name ? user.name : "Complete Your Manager Profile";
+        document.getElementById("mgr-phone").textContent =
+          user.phone ? user.phone : "Phone number not set yet — enter below";
+        document.getElementById("mgr-email").textContent = user.email || "";
+
+        const gPill = document.getElementById("gender-pill");
+        if (user.gender) {
+          gPill.textContent = user.gender;
+          gPill.classList.remove("hidden");
+        } else {
+          gPill.classList.add("hidden");
+        }
+
+        document.getElementById("prof-name").value = user.name || "";
+        document.getElementById("prof-phone").value = user.phone || "";
+        document.getElementById("prof-gender").value = user.gender || "";
+        document.getElementById("prof-location").value =
+          user.workLocation || branch.branchName || branchMeta.branchName;
+      }
 
       function renderAvatar(url) {
         const wrap = document.getElementById("avatar-wrap");
@@ -120,17 +212,57 @@
           const transformed = SVC.getFaceAvatarUrl(url);
           wrap.innerHTML = `<img src="${SVC.escapeHtml(transformed)}" alt="Manager Avatar" class="avatar-lg" />`;
         } else {
-          const initials = (user.name || branchMeta.managerName || "DM")
+          const initials = (user.name || "K1")
             .split(" ")
+            .filter(Boolean)
             .map(function (p) { return p[0]; })
             .join("")
             .slice(0, 2)
-            .toUpperCase();
+            .toUpperCase() || "K1";
           wrap.innerHTML = `<div class="avatar-placeholder">${SVC.escapeHtml(initials)}</div>`;
         }
       }
 
+      refreshProfileCard();
       renderAvatar(user.photoUrl);
+
+      // Save personal details
+      document.getElementById("profile-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const btn = document.getElementById("save-profile-btn");
+        btn.disabled = true;
+        btn.textContent = "Saving...";
+        try {
+          user = await SVC.updateManagerProfile(user, {
+            name: document.getElementById("prof-name").value,
+            phone: document.getElementById("prof-phone").value,
+            gender: document.getElementById("prof-gender").value,
+            workLocation: document.getElementById("prof-location").value
+          });
+          refreshProfileCard();
+          renderAvatar(user.photoUrl);
+          UI.showToast("Manager profile saved successfully!", "success");
+        } catch (err) {
+          UI.showToast(err.message || "Could not save profile.", "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Save Manager Profile";
+        }
+      });
+
+      // Enable browser notification permission for 11 PM notice
+      document.getElementById("enable-notif-btn").addEventListener("click", async function () {
+        if (!("Notification" in window)) {
+          UI.showToast("Browser notifications are not supported here, but the on-screen 11 PM banner is active.", "info");
+          return;
+        }
+        const perm = await window.Notification.requestPermission();
+        if (perm === "granted") {
+          UI.showToast("11:00 PM submission alerts enabled!", "success");
+        } else {
+          UI.showToast("Notification permission dismissed. On-screen 11 PM banner will still appear.", "info");
+        }
+      });
 
       // Cloudinary Photo Upload
       const fileInput = document.getElementById("photo-file-input");
@@ -141,6 +273,7 @@
         uploadStatus.textContent = "Uploading photo...";
         try {
           const url = await SVC.uploadManagerPhotoToCloudinary(user, CFG.activeBranchId, file);
+          user.photoUrl = url;
           renderAvatar(url);
           uploadStatus.textContent = "Photo updated!";
           UI.showToast("Profile photo updated successfully.", "success");

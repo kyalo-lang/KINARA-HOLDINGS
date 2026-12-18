@@ -40,10 +40,13 @@
   const BRANCHES_REGISTRY = {
     knr_group_1: {
       branchId: "knr_group_1",
-      branchName: "KNR Group 1",
-      parentCompany: "KNR Group (Kinara Group)",
-      managerName: "Denis Mutinda",
-      managerPhone: "+254740718433",
+      branchName: "KINARA HOLDINGS 1",
+      parentCompany: "KINARA HOLDINGS (KNR Group)",
+      managerName: "",
+      managerPhone: "",
+      managerEmail: "knr1.manager@kinaraholdings.com",
+      ownerEmail: "owner@kinaraholdings.com",
+      dailySubmissionHour: 23,
       cloudinaryFolder: "knr_group_1/managers",
       defaultRates: {
         barbershopRateKes: 100,

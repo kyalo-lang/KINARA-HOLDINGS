@@ -181,6 +181,20 @@
     return pGet("session_user", null);
   }
 
+  function getPreviewCredentials() {
+    const meta = CFG.getBranchMeta(CFG.activeBranchId);
+    const saved = pGet("credentials", null);
+    if (saved) return saved;
+    const defaults = {
+      ownerEmail: meta.ownerEmail || "owner@kinaraholdings.com",
+      ownerPassword: "KNR@Owner2026",
+      managerEmail: meta.managerEmail || "knr1.manager@kinaraholdings.com",
+      managerPassword: "KNR1@Manager2026"
+    };
+    pSet("credentials", defaults);
+    return defaults;
+  }
+
   async function login(email, password) {
     if (ensureFirebase()) {
       const cred = await fbAuth.signInWithEmailAndPassword(email.trim(), password);
@@ -197,50 +211,91 @@
       return profile;
     }
 
-    // Preview Mode login
+    // Preview Mode login with real email + changeable password check
     const cleanEmail = (email || "").trim().toLowerCase();
+    const pass = String(password || "");
+    const creds = getPreviewCredentials();
     const savedUsers = pGet("users", {});
     let profile;
-    if (cleanEmail.includes("admin") || cleanEmail.includes("owner")) {
+
+    if (cleanEmail === creds.ownerEmail.toLowerCase()) {
+      if (pass !== creds.ownerPassword) {
+        throw new Error("Incorrect Owner Admin password.");
+      }
       profile = savedUsers["preview_admin"] || {
         uid: "preview_admin",
-        email: cleanEmail || "owner@knrgroup.co.ke",
+        email: creds.ownerEmail,
         role: "admin",
-        name: "KNR Owner Admin",
+        name: "KINARA HOLDINGS Owner",
         phone: "",
         branchId: CFG.activeBranchId,
         photoUrl: "",
         active: true
       };
       savedUsers["preview_admin"] = profile;
-    } else {
+    } else if (cleanEmail === creds.managerEmail.toLowerCase()) {
+      if (pass !== creds.managerPassword) {
+        throw new Error("Incorrect Manager password for KINARA HOLDINGS 1.");
+      }
       const meta = CFG.getBranchMeta(CFG.activeBranchId);
       profile = savedUsers["preview_manager_knr_group_1"] || {
         uid: "preview_manager_knr_group_1",
-        email: cleanEmail || "denis.mutinda@knrgroup.co.ke",
+        email: creds.managerEmail,
         role: "manager",
-        name: meta.managerName,
-        phone: meta.managerPhone,
+        name: "",
+        phone: "",
+        gender: "",
+        workLocation: meta.branchName,
         branchId: CFG.activeBranchId,
         photoUrl: "",
         active: true
       };
       savedUsers["preview_manager_knr_group_1"] = profile;
+    } else {
+      throw new Error(
+        "Unrecognized portal email. Use " + creds.managerEmail + " (Manager) or " + creds.ownerEmail + " (Owner)."
+      );
     }
+
     pSet("users", savedUsers);
     pSet("session_user", profile);
     ensurePreviewSeeded(profile.branchId || CFG.activeBranchId);
     return profile;
   }
 
-  async function loginDemoRole(role) {
-    if (isLiveMode()) {
-      throw new Error("Demo quick-login is disabled when live Firebase is configured.");
+  async function adminUpdatePassword(targetRole, newPassword, targetEmail) {
+    const cleanPass = String(newPassword || "").trim();
+    if (cleanPass.length < 6) {
+      throw new Error("Password must be at least 6 characters.");
     }
-    if (role === "admin") {
-      return login("owner@knrgroup.co.ke", "preview");
+
+    if (ensureFirebase()) {
+      if (targetRole === "admin") {
+        const current = fbAuth.currentUser;
+        if (!current) throw new Error("Not signed in.");
+        await current.updatePassword(cleanPass);
+        return { mode: "live", message: "Owner Admin password updated in Firebase Auth." };
+      }
+      // For another user (manager), Firebase client SDK sends a secure password reset email
+      const emailToReset = targetEmail || CFG.getBranchMeta(CFG.activeBranchId).managerEmail;
+      await fbAuth.sendPasswordResetEmail(emailToReset);
+      return {
+        mode: "live_reset_email",
+        message: "Password reset link sent via Firebase Auth to " + emailToReset
+      };
     }
-    return login("denis.mutinda@knrgroup.co.ke", "preview");
+
+    const creds = getPreviewCredentials();
+    if (targetRole === "admin") {
+      creds.ownerPassword = cleanPass;
+    } else {
+      creds.managerPassword = cleanPass;
+    }
+    pSet("credentials", creds);
+    return {
+      mode: "preview",
+      message: (targetRole === "admin" ? "Owner Admin" : "KNR1 Manager") + " password updated."
+    };
   }
 
   async function logout() {
@@ -1032,6 +1087,35 @@
     return updatedDoc;
   }
 
+  async function updateManagerProfile(user, profilePatch) {
+    const cleanPatch = {
+      name: String(profilePatch.name || "").trim(),
+      phone: String(profilePatch.phone || "").trim(),
+      gender: String(profilePatch.gender || "").trim(),
+      workLocation: String(profilePatch.workLocation || "").trim(),
+      profileUpdatedAt: new Date().toISOString()
+    };
+    if (!cleanPatch.name) throw new Error("Please enter your full name.");
+    if (!cleanPatch.phone) throw new Error("Please enter your phone number.");
+
+    if (ensureFirebase()) {
+      await fbDb.collection("users").doc(user.uid).update(
+        Object.assign({}, cleanPatch, {
+          profileUpdatedAt: global.firebase.firestore.FieldValue.serverTimestamp()
+        })
+      );
+    } else {
+      const users = pGet("users", {});
+      users[user.uid] = Object.assign({}, users[user.uid] || user, cleanPatch);
+      pSet("users", users);
+      const sess = getPreviewUser();
+      if (sess && sess.uid === user.uid) {
+        pSet("session_user", Object.assign({}, sess, cleanPatch));
+      }
+    }
+    return Object.assign({}, user, cleanPatch);
+  }
+
   // ---------- Cloudinary Direct Browser Upload ----------
   async function uploadManagerPhotoToCloudinary(user, branchId, file) {
     if (!file) throw new Error("Please select an image file first.");
@@ -1097,7 +1181,7 @@
     escapeHtml: escapeHtml,
     computeReportTotals: computeReportTotals,
     login: login,
-    loginDemoRole: loginDemoRole,
+    adminUpdatePassword: adminUpdatePassword,
     logout: logout,
     getCurrentUser: getCurrentUser,
     getBranch: getBranch,
@@ -1114,6 +1198,7 @@
     listDailyReports: listDailyReports,
     submitDailyReport: submitDailyReport,
     adminOverrideReport: adminOverrideReport,
+    updateManagerProfile: updateManagerProfile,
     uploadManagerPhotoToCloudinary: uploadManagerPhotoToCloudinary
   };
 })(window);

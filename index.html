@@ -4,82 +4,251 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0F1115" />
-  <title>KNR Group (Kinara Group) — Sign In</title>
+  <title>KINARA HOLDINGS (KNR Group) — Venture Hubs &amp; Operations</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
-<body class="no-bottom-nav">
-  <main class="login-shell">
-    <section class="login-card">
-      <img
-        id="login-logo"
-        src="https://res.cloudinary.com/duuqawuka/image/upload/f_auto/q_auto/KNR_Group_Corporate_Logo_z2qjpb.png"
-        alt="KNR Group Corporate Logo"
-        class="login-logo"
-      />
-      <div style="text-align:center;">
-        <span id="login-branch-badge" class="badge badge-gold">Branch: KNR Group 1</span>
-        <h1 class="text-xl font-bold mt-2">KNR Group Portal</h1>
-        <p class="text-sm text-muted mt-1">Kinara Group Hub Operations &amp; Owner Control</p>
+<body class="landing-body no-bottom-nav">
+  <!-- Animated Cinematic Background -->
+  <div class="animated-bg" aria-hidden="true">
+    <div class="bg-grid-overlay"></div>
+    <div
+      class="bg-logo-watermark"
+      style="background-image:url('https://res.cloudinary.com/duuqawuka/image/upload/f_auto/q_auto/KNR_Group_Corporate_Logo_z2qjpb.png');"
+    ></div>
+  </div>
+
+  <!-- Sticky Public Header (Manager Entry Only) -->
+  <header class="landing-nav">
+    <div class="landing-nav-inner">
+      <a href="index.html" class="brand-lockup">
+        <img
+          src="https://res.cloudinary.com/duuqawuka/image/upload/f_auto/q_auto/KNR_Group_Corporate_Logo_z2qjpb.png"
+          alt="KINARA HOLDINGS Logo"
+          class="brand-logo"
+        />
+        <div class="brand-text">
+          <span class="brand-title">KINARA HOLDINGS</span>
+          <span class="brand-sub">KNR Group</span>
+        </div>
+      </a>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="landing-mode-badge" class="badge badge-gold">Open Portal</span>
+        <button type="button" id="nav-knr1-btn" class="btn btn-gold btn-sm">Manager Sign In (KNR1)</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section with Big Corporate Logo -->
+    <section class="hero-section">
+      <div class="hero-logo-frame">
+        <img
+          id="hero-logo"
+          src="https://res.cloudinary.com/duuqawuka/image/upload/f_auto/q_auto/KNR_Group_Corporate_Logo_z2qjpb.png"
+          alt="KINARA HOLDINGS Official Corporate Logo"
+        />
+      </div>
+      <div class="hero-eyebrow">KINARA HOLDINGS &bull; KNR GROUP</div>
+      <h1 class="hero-title">Building Real-Economy<br />Retail &amp; Service Hubs</h1>
+      <p class="hero-subtitle">
+        Welcome to the official digital headquarters of <strong>KINARA HOLDINGS</strong>.
+        Explore our growing portfolio of multi-sector venture hubs across Kenya—combining essential retail inventory
+        with high-frequency daily services.
+      </p>
+      <div class="hero-cta-row">
+        <button type="button" id="hero-knr1-btn" class="btn btn-gold btn-lg">
+          Enter KINARA HOLDINGS 1 (KNR1)
+        </button>
+        <a href="#venture-hubs" class="btn btn-secondary btn-lg">
+          Explore Venture Hubs
+        </a>
+      </div>
+    </section>
+
+    <!-- Investment-Grade Highlights Strip -->
+    <section class="metrics-strip" aria-label="Portfolio Overview">
+      <div class="metric-tile">
+        <div class="metric-tile-value">3</div>
+        <div class="metric-tile-label">Core Retail Lines</div>
+      </div>
+      <div class="metric-tile">
+        <div class="metric-tile-value">90</div>
+        <div class="metric-tile-label">Active SKUs Tracked</div>
+      </div>
+      <div class="metric-tile">
+        <div class="metric-tile-value">635</div>
+        <div class="metric-tile-label">Inventory Units</div>
+      </div>
+      <div class="metric-tile">
+        <div class="metric-tile-value text-emerald">23:00</div>
+        <div class="metric-tile-label">Daily Audit Lock</div>
+      </div>
+    </section>
+
+    <!-- Operating Hubs Section -->
+    <section id="venture-hubs" class="container" style="padding-top:0;">
+      <div class="section-heading">
+        <h2>Operating Venture Hubs</h2>
+        <p>Anyone can explore KINARA HOLDINGS. Branch managers sign in below using their assigned branch credentials.</p>
       </div>
 
-      <div id="setup-notice" class="banner banner-warning mt-4 hidden">
+      <div class="grid grid-3">
+        <!-- Active Branch: KINARA HOLDINGS 1 -->
+        <article class="branch-card branch-active">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span class="badge badge-emerald">Active Hub</span>
+              <span class="badge badge-gold">KNR1</span>
+            </div>
+            <h3 class="text-xl font-bold mt-3">KINARA HOLDINGS 1</h3>
+            <p class="text-sm text-muted mt-1">
+              Flagship multi-service hub covering Moto &amp; Hardware Stock, Mobile &amp; Tech Stock,
+              Lifestyle &amp; Sundries Stock, Barbershop (Kinyozi), and Phone Charging.
+            </p>
+            <div class="mt-3" style="padding:10px 12px;border-radius:var(--radius-md);background:rgba(0,0,0,0.28);border:1px solid var(--border-subtle);">
+              <div class="text-xs text-muted">Branch Portal</div>
+              <div class="text-sm font-semibold mt-1">KNR1 Manager Operations</div>
+              <div class="text-xs text-gold font-mono">knr1.manager@kinaraholdings.com</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-gold btn-block open-knr1-mgr-btn">
+            Enter KINARA HOLDINGS 1 &rarr;
+          </button>
+        </article>
+
+        <!-- Future Branch: KNR2 -->
+        <article class="branch-card branch-upcoming">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span class="badge badge-muted">Expansion Phase</span>
+              <span class="badge badge-muted">KNR2</span>
+            </div>
+            <h3 class="text-xl font-bold mt-3">KINARA HOLDINGS 2</h3>
+            <p class="text-sm text-muted mt-1">
+              Planned growth branch utilizing the exact same KINARA HOLDINGS stock, revenue lock, and executive oversight framework.
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-block" disabled>Coming Soon</button>
+        </article>
+
+        <!-- Future Branch: KNR3 -->
+        <article class="branch-card branch-upcoming">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span class="badge badge-muted">Expansion Phase</span>
+              <span class="badge badge-muted">KNR3</span>
+            </div>
+            <h3 class="text-xl font-bold mt-3">KINARA HOLDINGS 3</h3>
+            <p class="text-sm text-muted mt-1">
+              Reserved branch slot ready for rapid rollout as KINARA HOLDINGS expands into new locations.
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-block" disabled>Coming Soon</button>
+        </article>
+      </div>
+    </section>
+
+    <!-- Core Venture Pillars -->
+    <section class="container mt-4">
+      <div class="section-heading">
+        <h2>Core Business Segments</h2>
+        <p>Diversified retail and high-frequency daily service streams engineered for disciplined cash flow.</p>
+      </div>
+
+      <div class="grid grid-3">
+        <div class="card">
+          <span class="badge badge-gold">50 Items &bull; 533 Units</span>
+          <h3 class="text-lg font-bold mt-2">Moto &amp; Hardware Stock</h3>
+          <p class="text-sm text-muted mt-1">
+            Fast-moving motorcycle spare parts, tubes, tires, cables, bearings, patches, and industrial fasteners.
+          </p>
+        </div>
+        <div class="card">
+          <span class="badge badge-emerald">30 Items &bull; 82 Units</span>
+          <h3 class="text-lg font-bold mt-2">Mobile &amp; Tech Stock</h3>
+          <p class="text-sm text-muted mt-1">
+            Everyday phone cables, chargers, batteries, audio/Bluetooth gear, earphones, and memory storage.
+          </p>
+        </div>
+        <div class="card">
+          <span class="badge badge-gold">10 Items &bull; 20 Units + Services</span>
+          <h3 class="text-lg font-bold mt-2">Lifestyle, Kinyozi &amp; Charging</h3>
+          <p class="text-sm text-muted mt-1">
+            Watches, chains, bracelets, radios, rechargeable torches, paired with daily Barbershop and Phone Charging services.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="landing-footer">
+    <div>&copy; <span id="footer-year"></span> <strong>KINARA HOLDINGS (KNR Group)</strong>. All rights reserved.</div>
+    <div>Multi-Hub Investment &amp; Retail Operations</div>
+  </footer>
+
+  <!-- MANAGER-ONLY ACCESS MODAL: KINARA HOLDINGS 1 -->
+  <div id="access-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="access-modal-title">
+    <div class="modal-panel" style="max-width:440px;">
+      <div class="card-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img
+            src="https://res.cloudinary.com/duuqawuka/image/upload/f_auto/q_auto/KNR_Group_Corporate_Logo_z2qjpb.png"
+            alt="KINARA HOLDINGS"
+            style="width:42px;height:42px;border-radius:10px;border:1px solid var(--border-gold);padding:2px;"
+          />
+          <div>
+            <h3 id="access-modal-title" class="card-title">KINARA HOLDINGS 1</h3>
+            <p class="card-subtitle">Manager Portal Sign-In</p>
+          </div>
+        </div>
+        <button type="button" id="close-access-modal" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+
+      <div id="modal-setup-note" class="banner banner-warning hidden mb-3">
         <div>
-          <strong>Preview Mode Active</strong>
+          <strong>Preview Mode</strong>
           <div class="text-xs mt-1">
-            Firebase keys in <code>js/config.js</code> are placeholders. You can sign in below with Email or use Quick Preview buttons to test Manager &amp; Owner Admin flows offline.
+            Sign in with your KINARA HOLDINGS 1 email and the password provided by the Owner.
           </div>
         </div>
       </div>
 
-      <div id="login-error" class="banner banner-danger mt-4 hidden"></div>
+      <div id="login-error" class="banner banner-danger hidden mb-3"></div>
 
-      <form id="login-form" class="mt-4">
+      <form id="login-form">
         <div class="form-group">
-          <label for="email" class="form-label">Email Address</label>
+          <label for="login-email" class="form-label">KNR1 Manager Email</label>
           <input
             type="email"
-            id="email"
+            id="login-email"
             class="input"
-            placeholder="e.g. denis.mutinda@knrgroup.co.ke"
             autocomplete="username"
             required
           />
         </div>
         <div class="form-group">
-          <label for="password" class="form-label">Password</label>
+          <label for="login-password" class="form-label">Password</label>
           <input
             type="password"
-            id="password"
+            id="login-password"
             class="input"
-            placeholder="Enter password"
+            placeholder="Enter password provided by Owner"
             autocomplete="current-password"
             required
           />
         </div>
         <button type="submit" id="login-submit-btn" class="btn btn-gold btn-lg btn-block mt-2">
-          Sign In to Portal
+          Sign In to KINARA HOLDINGS 1
         </button>
       </form>
 
-      <div id="preview-quick-login" class="hidden mt-4" style="border-top:1px solid var(--border-subtle);padding-top:16px;">
-        <p class="text-xs text-muted mb-2" style="text-align:center;">Quick Preview Access (No Firebase Needed Yet)</p>
-        <div class="grid grid-2">
-          <button type="button" id="demo-manager-btn" class="btn btn-secondary btn-sm">
-            Manager (Denis Mutinda)
-          </button>
-          <button type="button" id="demo-admin-btn" class="btn btn-emerald btn-sm">
-            Owner Admin
-          </button>
-        </div>
-      </div>
-
-      <p class="text-xs text-muted mt-4" style="text-align:center;">
-        KNR Group 1 Manager: <strong style="color:var(--text-primary);">Denis Mutinda</strong> &bull; +254740718433
+      <p class="text-xs text-muted mt-3" style="text-align:center;">
+        Daily revenue submission notice activates at <strong>11:00 PM</strong>.
       </p>
-    </section>
-  </main>
+    </div>
+  </div>
 
-  <!-- Firebase Compat SDK (works both via file:// and static hosting) -->
+  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -89,68 +258,70 @@
   <script src="js/data-service.js"></script>
   <script src="js/auth-ui.js"></script>
   <script>
-    (async function () {
+    (function () {
       const CFG = window.KNR_CONFIG;
       const SVC = window.KNR_SERVICE;
       const branchMeta = CFG.getBranchMeta(CFG.activeBranchId);
 
-      document.getElementById("login-logo").src = CFG.logoUrl;
-      document.getElementById("login-branch-badge").textContent = "Branch: " + branchMeta.branchName;
+      document.getElementById("footer-year").textContent = String(new Date().getFullYear());
+      document.getElementById("hero-logo").src = CFG.logoUrl;
 
-      // Redirect immediately if already signed in
-      const existing = await SVC.getCurrentUser();
-      if (existing) {
-        window.location.href = existing.role === "admin" ? "admin.html" : "manager.html";
-        return;
+      const modeBadge = document.getElementById("landing-mode-badge");
+      if (SVC.isLiveMode()) {
+        modeBadge.textContent = "Live Sync";
+        modeBadge.className = "badge badge-emerald";
+      } else {
+        modeBadge.textContent = "Open Portal";
+        document.getElementById("modal-setup-note").classList.remove("hidden");
       }
 
-      if (!SVC.isLiveMode()) {
-        document.getElementById("setup-notice").classList.remove("hidden");
-        document.getElementById("preview-quick-login").classList.remove("hidden");
+      const modal = document.getElementById("access-modal");
+      const emailInput = document.getElementById("login-email");
+      const passInput = document.getElementById("login-password");
+      const errBox = document.getElementById("login-error");
+      const submitBtn = document.getElementById("login-submit-btn");
+
+      function openManagerModal() {
+        errBox.classList.add("hidden");
+        emailInput.value = branchMeta.managerEmail || "knr1.manager@kinaraholdings.com";
+        passInput.value = "";
+        modal.classList.remove("hidden");
+        setTimeout(function () { passInput.focus(); }, 60);
       }
 
-      const errorBox = document.getElementById("login-error");
-      function showErr(msg) {
-        errorBox.textContent = msg;
-        errorBox.classList.remove("hidden");
-      }
+      document.getElementById("nav-knr1-btn").addEventListener("click", openManagerModal);
+      document.getElementById("hero-knr1-btn").addEventListener("click", openManagerModal);
+      document.querySelectorAll(".open-knr1-mgr-btn").forEach(function (b) {
+        b.addEventListener("click", openManagerModal);
+      });
 
-      function routeUser(user) {
-        window.location.href = user.role === "admin" ? "admin.html" : "manager.html";
-      }
+      document.getElementById("close-access-modal").addEventListener("click", function () {
+        modal.classList.add("hidden");
+      });
+      modal.addEventListener("click", function (e) {
+        if (e.target.id === "access-modal") modal.classList.add("hidden");
+      });
 
       document.getElementById("login-form").addEventListener("submit", async function (e) {
         e.preventDefault();
-        errorBox.classList.add("hidden");
-        const btn = document.getElementById("login-submit-btn");
-        btn.disabled = true;
-        btn.textContent = "Signing in...";
+        errBox.classList.add("hidden");
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Signing in...";
         try {
-          const email = document.getElementById("email").value;
-          const password = document.getElementById("password").value;
-          const user = await SVC.login(email, password);
-          routeUser(user);
+          const user = await SVC.login(emailInput.value, passInput.value);
+          if (user.role === "admin") {
+            window.location.href = "admin/";
+            return;
+          }
+          window.location.href = "manager.html";
         } catch (err) {
-          showErr(err.message || "Sign-in failed. Please verify your credentials.");
-          btn.disabled = false;
-          btn.textContent = "Sign In to Portal";
+          errBox.textContent = err.message || "Invalid email or password.";
+          errBox.classList.remove("hidden");
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Sign In to KINARA HOLDINGS 1";
         }
       });
-
-      const demoMgr = document.getElementById("demo-manager-btn");
-      const demoAdm = document.getElementById("demo-admin-btn");
-      if (demoMgr) {
-        demoMgr.addEventListener("click", async function () {
-          const user = await SVC.loginDemoRole("manager");
-          routeUser(user);
-        });
-      }
-      if (demoAdm) {
-        demoAdm.addEventListener("click", async function () {
-          const user = await SVC.loginDemoRole("admin");
-          routeUser(user);
-        });
-      }
     })();
   </script>
 </body>
