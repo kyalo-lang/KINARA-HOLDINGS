@@ -7,7 +7,12 @@
   <title>Owner Admin Control — KINARA HOLDINGS</title>
   <link rel="stylesheet" href="../css/styles.css" />
 </head>
-<body class="no-bottom-nav">
+<body class="no-bottom-nav app-shell-bg">
+  <div class="animated-bg no-print" aria-hidden="true">
+    <div class="bg-grid-overlay"></div>
+    <div class="bg-streams"></div>
+    <div class="bg-logo-watermark" style="background-image:url('https://res.cloudinary.com/duuqawuka/image/upload/f_auto/q_auto/KNR_Group_Corporate_Logo_z2qjpb.png');"></div>
+  </div>
   <!-- PRIVATE OWNER LOGIN GATE (shown when not signed in as Owner Admin) -->
   <section id="owner-login-gate" class="login-shell hidden">
     <div class="login-card">
@@ -260,6 +265,7 @@
               <p class="card-subtitle">Admin-only view: Buying Prices and Profit Margins are hidden from the Manager</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="open-restock-btn" class="btn btn-emerald btn-sm">+ Restock / New Order</button>
               <button type="button" id="open-add-item-btn" class="btn btn-secondary btn-sm">+ Add Item</button>
               <button type="button" id="save-all-stock-btn" class="btn btn-gold btn-sm">Save All Price &amp; Qty Edits</button>
             </div>
@@ -300,6 +306,36 @@
                 </tr>
               </thead>
               <tbody id="admin-stock-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Restock Orders History -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Restock Orders History</h2>
+              <p class="card-subtitle">Every stock order added through the day, week, or month</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="month" id="restock-month-filter" class="input input-sm font-mono" style="width:auto;" aria-label="Filter restock orders by month" />
+              <button type="button" id="export-restock-csv-btn" class="btn btn-secondary btn-sm">Export Restock CSV</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Supplier / Receipt</th>
+                  <th>Items</th>
+                  <th>Units Added</th>
+                  <th>Order Cost (KES)</th>
+                </tr>
+              </thead>
+              <tbody id="restock-history-tbody">
+                <tr><td colspan="5" class="text-muted">No restock orders recorded yet.</td></tr>
+              </tbody>
             </table>
           </div>
         </div>
@@ -370,6 +406,70 @@
         <button type="button" id="close-override-btn" class="btn btn-secondary btn-sm">Cancel</button>
       </div>
       <div id="override-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Restock / New Stock Order -->
+  <div id="restock-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel" style="max-width:760px;">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Record Restock / New Stock Order</h3>
+          <p class="card-subtitle">Adds quantities to existing stock or creates new items automatically</p>
+        </div>
+        <button type="button" id="close-restock-btn" class="btn btn-secondary btn-sm">Cancel</button>
+      </div>
+
+      <div class="grid grid-3 mb-3">
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="restock-date" class="form-label">Order Date</label>
+          <input type="date" id="restock-date" class="input input-sm font-mono" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="restock-supplier" class="form-label">Supplier Name</label>
+          <input type="text" id="restock-supplier" class="input input-sm" placeholder="e.g. Limax / Kamuriu" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="restock-receipt" class="form-label">Receipt / Order No.</label>
+          <input type="text" id="restock-receipt" class="input input-sm font-mono" placeholder="e.g. #120350" />
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px;border-radius:var(--radius-md);background:var(--bg-base);border:1px solid var(--border-subtle);">
+        <select id="restock-existing-select" class="select input-sm" style="flex:1;min-width:220px;"></select>
+        <button type="button" id="restock-add-existing-btn" class="btn btn-secondary btn-sm">+ Add Existing</button>
+        <button type="button" id="restock-add-new-btn" class="btn btn-secondary btn-sm">+ New Item Row</button>
+        <label for="restock-csv-input" class="btn btn-gold btn-sm" style="cursor:pointer;">Import CSV</label>
+        <input type="file" id="restock-csv-input" accept=".csv,text/csv" class="sr-only" />
+      </div>
+      <p class="text-xs text-muted mb-3">
+        CSV format (header row optional): <code>Item Name, Section (moto_hardware|mobile_tech|lifestyle_sundries), Qty, BuyingPrice, SellingPrice, Unit</code>
+      </p>
+
+      <div class="table-wrap mb-3">
+        <table>
+          <thead>
+            <tr>
+              <th>Item Name</th>
+              <th>Section</th>
+              <th>+Qty</th>
+              <th>Buy (KES)</th>
+              <th>Sell (KES)</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="restock-draft-tbody"></tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div class="text-sm">
+          Total Order Cost: <strong id="restock-total-cost" class="font-mono text-gold">KES 0</strong>
+        </div>
+        <button type="button" id="save-restock-btn" class="btn btn-emerald">
+          Save Restock Order &amp; Update Stock
+        </button>
+      </div>
     </div>
   </div>
 

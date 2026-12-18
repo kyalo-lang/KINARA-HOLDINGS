@@ -54,6 +54,7 @@
   let inventory = [];
   let costsMap = {};
   let allReports = [];
+  let restockOrders = [];
   let activeStockSection = "moto_hardware";
 
   // Init filter defaults
@@ -103,6 +104,7 @@
     inventory = await SVC.getInventory(activeBranchId);
     costsMap = await SVC.getAdminInventoryCosts(activeBranchId);
     allReports = await SVC.listDailyReports(activeBranchId);
+    restockOrders = await SVC.listRestockOrders(activeBranchId);
 
     const mgrLine = (activeBranch.managerName || "Manager") +
       (activeBranch.managerPhone ? " (" + activeBranch.managerPhone + ")" : "");
@@ -122,6 +124,7 @@
 
     renderReportsSection();
     renderStockTable();
+    renderRestockHistory();
   }
 
   function updateKillSwitchLabel(locked) {
@@ -875,6 +878,233 @@
       UI.showToast(err.message || "Failed to save stock updates.", "error");
     }
   });
+
+  // ---------- Restock Orders & CSV Import ----------
+  function renderRestockHistory() {
+    const tbody = document.getElementById("restock-history-tbody");
+    if (!tbody) return;
+    const monthFilter = document.getElementById("restock-month-filter").value;
+    const filtered = monthFilter
+      ? restockOrders.filter(function (o) { return String(o.date || "").startsWith(monthFilter); })
+      : restockOrders;
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-muted">No restock orders recorded${monthFilter ? " for " + SVC.escapeHtml(monthFilter) : ""}.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(function (o) {
+      const summary = (o.items || []).slice(0, 3).map(function (it) {
+        return `${it.name} (+${it.addedQty})`;
+      }).join(", ") + ((o.items || []).length > 3 ? ` +${o.items.length - 3} more` : "");
+
+      return `
+        <tr>
+          <td class="font-mono font-semibold">${SVC.escapeHtml(o.date)}</td>
+          <td>
+            <div>${SVC.escapeHtml(o.supplier || "Supplier")}</div>
+            ${o.receiptNo ? `<div class="text-xs text-muted font-mono">${SVC.escapeHtml(o.receiptNo)}</div>` : ""}
+          </td>
+          <td class="text-xs">${SVC.escapeHtml(summary)}</td>
+          <td class="font-mono text-emerald">+${o.totalUnitsAdded || 0}</td>
+          <td class="font-mono font-bold text-gold">${SVC.formatKes(o.totalOrderCost || 0)}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  const restockMonthEl = document.getElementById("restock-month-filter");
+  if (restockMonthEl) {
+    restockMonthEl.value = today.slice(0, 7);
+    restockMonthEl.addEventListener("change", renderRestockHistory);
+  }
+
+  const exportRestockBtn = document.getElementById("export-restock-csv-btn");
+  if (exportRestockBtn) {
+    exportRestockBtn.addEventListener("click", function () {
+      const lines = [["Date", "Supplier", "ReceiptNo", "Item", "Section", "AddedQty", "BuyingPrice", "LineCost", "SellingPrice"]];
+      restockOrders.forEach(function (o) {
+        (o.items || []).forEach(function (it) {
+          lines.push([o.date, o.supplier, o.receiptNo, it.name, it.section, it.addedQty, it.buyingPrice, it.lineCost, it.sellingPrice]);
+        });
+      });
+      const csv = "\uFEFF" + lines.map(function (r) {
+        return r.map(function (v) { return '"' + String(v || "").replace(/"/g, '""') + '"'; }).join(",");
+      }).join("\r\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `KNR_${activeBranchId}_Restock_Orders.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  let restockDraft = [];
+  function renderRestockDraft() {
+    const tbody = document.getElementById("restock-draft-tbody");
+    if (!tbody) return;
+    if (!restockDraft.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-muted">Pick an existing item, add a new item row, or import a CSV above.</td></tr>`;
+      document.getElementById("restock-total-cost").textContent = "KES 0";
+      return;
+    }
+
+    let totalCost = 0;
+    tbody.innerHTML = restockDraft.map(function (row, idx) {
+      totalCost += (Number(row.addedQty) || 0) * (Number(row.buyingPrice) || 0);
+      return `
+        <tr>
+          <td><input type="text" class="input input-sm rs-name" data-idx="${idx}" value="${SVC.escapeHtml(row.name)}" ${row.itemId ? "readonly" : ""} style="min-width:150px;" /></td>
+          <td>
+            <select class="select input-sm rs-sec" data-idx="${idx}" ${row.itemId ? "disabled" : ""} style="min-width:130px;">
+              <option value="moto_hardware" ${row.section === "moto_hardware" ? "selected" : ""}>Moto &amp; Hardware</option>
+              <option value="mobile_tech" ${row.section === "mobile_tech" ? "selected" : ""}>Mobile &amp; Tech</option>
+              <option value="lifestyle_sundries" ${row.section === "lifestyle_sundries" ? "selected" : ""}>Lifestyle &amp; Sundries</option>
+            </select>
+          </td>
+          <td><input type="number" class="input input-sm font-mono rs-qty" data-idx="${idx}" min="0" step="0.5" value="${row.addedQty}" style="width:76px;" /></td>
+          <td><input type="number" class="input input-sm font-mono rs-buy" data-idx="${idx}" min="0" step="1" value="${row.buyingPrice}" style="width:86px;" /></td>
+          <td><input type="number" class="input input-sm font-mono rs-sell" data-idx="${idx}" min="0" step="1" value="${row.sellingPrice}" style="width:86px;" /></td>
+          <td><button type="button" class="btn btn-danger btn-sm rs-del" data-idx="${idx}">&times;</button></td>
+        </tr>
+      `;
+    }).join("");
+
+    document.getElementById("restock-total-cost").textContent = SVC.formatKes(SVC.roundMoney(totalCost));
+
+    tbody.querySelectorAll(".rs-name").forEach(function (el) {
+      el.addEventListener("input", function () { restockDraft[Number(el.dataset.idx)].name = el.value; });
+    });
+    tbody.querySelectorAll(".rs-sec").forEach(function (el) {
+      el.addEventListener("change", function () { restockDraft[Number(el.dataset.idx)].section = el.value; });
+    });
+    tbody.querySelectorAll(".rs-qty").forEach(function (el) {
+      el.addEventListener("input", function () {
+        restockDraft[Number(el.dataset.idx)].addedQty = Number(el.value) || 0;
+        let t = 0;
+        restockDraft.forEach(function (r) { t += (Number(r.addedQty) || 0) * (Number(r.buyingPrice) || 0); });
+        document.getElementById("restock-total-cost").textContent = SVC.formatKes(SVC.roundMoney(t));
+      });
+    });
+    tbody.querySelectorAll(".rs-buy").forEach(function (el) {
+      el.addEventListener("input", function () {
+        restockDraft[Number(el.dataset.idx)].buyingPrice = Number(el.value) || 0;
+        let t = 0;
+        restockDraft.forEach(function (r) { t += (Number(r.addedQty) || 0) * (Number(r.buyingPrice) || 0); });
+        document.getElementById("restock-total-cost").textContent = SVC.formatKes(SVC.roundMoney(t));
+      });
+    });
+    tbody.querySelectorAll(".rs-sell").forEach(function (el) {
+      el.addEventListener("input", function () { restockDraft[Number(el.dataset.idx)].sellingPrice = Number(el.value) || 0; });
+    });
+    tbody.querySelectorAll(".rs-del").forEach(function (el) {
+      el.addEventListener("click", function () {
+        restockDraft.splice(Number(el.dataset.idx), 1);
+        renderRestockDraft();
+      });
+    });
+  }
+
+  const openRestockBtn = document.getElementById("open-restock-btn");
+  if (openRestockBtn) {
+    openRestockBtn.addEventListener("click", function () {
+      document.getElementById("restock-date").value = SVC.getTodayDateKey();
+      document.getElementById("restock-supplier").value = "";
+      document.getElementById("restock-receipt").value = "";
+      document.getElementById("restock-existing-select").innerHTML = inventory.map(function (it) {
+        return `<option value="${SVC.escapeHtml(it.id)}">${SVC.escapeHtml(it.name)} (Cur: ${it.qty})</option>`;
+      }).join("");
+      restockDraft = [];
+      renderRestockDraft();
+      document.getElementById("restock-modal").classList.remove("hidden");
+    });
+
+    document.getElementById("close-restock-btn").addEventListener("click", function () {
+      document.getElementById("restock-modal").classList.add("hidden");
+    });
+
+    document.getElementById("restock-add-existing-btn").addEventListener("click", function () {
+      const id = document.getElementById("restock-existing-select").value;
+      const found = inventory.find(function (x) { return x.id === id; });
+      if (!found) return;
+      const cost = costsMap[id] || {};
+      restockDraft.push({
+        itemId: found.id,
+        name: found.name,
+        section: found.section,
+        category: found.category,
+        unit: found.unit || "pcs",
+        addedQty: 1,
+        buyingPrice: Number(cost.buyingPrice) || 0,
+        sellingPrice: Number(found.sellingPrice) || 0
+      });
+      renderRestockDraft();
+    });
+
+    document.getElementById("restock-add-new-btn").addEventListener("click", function () {
+      restockDraft.push({
+        itemId: "",
+        name: "",
+        section: activeStockSection,
+        category: "General",
+        unit: "pcs",
+        addedQty: 1,
+        buyingPrice: 0,
+        sellingPrice: 0
+      });
+      renderRestockDraft();
+    });
+
+    document.getElementById("restock-csv-input").addEventListener("change", async function (e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      let added = 0;
+      lines.forEach(function (line, i) {
+        const cols = line.split(",").map(function (c) { return c.replace(/^"|"$/g, "").trim(); });
+        if (i === 0 && /item/i.test(cols[0]) && /qty/i.test(cols[2] || "")) return;
+        const name = cols[0];
+        const qty = Number(cols[2]) || 0;
+        if (!name || qty <= 0) return;
+        const match = inventory.find(function (x) { return x.name.toLowerCase() === name.toLowerCase(); });
+        restockDraft.push({
+          itemId: match ? match.id : "",
+          name: match ? match.name : name,
+          section: match ? match.section : (cols[1] || "moto_hardware"),
+          category: match ? match.category : "General",
+          unit: cols[5] || (match ? match.unit : "pcs"),
+          addedQty: qty,
+          buyingPrice: Number(cols[3]) || (match && costsMap[match.id] ? costsMap[match.id].buyingPrice : 0) || 0,
+          sellingPrice: Number(cols[4]) || (match ? match.sellingPrice : 0) || 0
+        });
+        added++;
+      });
+      e.target.value = "";
+      renderRestockDraft();
+      UI.showToast("Imported " + added + " rows from CSV.", "info");
+    });
+
+    document.getElementById("save-restock-btn").addEventListener("click", async function () {
+      try {
+        const saved = await SVC.adminRecordRestockOrder(activeBranchId, {
+          date: document.getElementById("restock-date").value,
+          supplier: document.getElementById("restock-supplier").value,
+          receiptNo: document.getElementById("restock-receipt").value,
+          items: restockDraft
+        });
+        document.getElementById("restock-modal").classList.add("hidden");
+        UI.showToast("Restock order saved! Added +" + saved.totalUnitsAdded + " units to stock.", "success");
+        await loadBranchData();
+      } catch (err) {
+        UI.showToast(err.message || "Failed to save restock order.", "error");
+      }
+    });
+  }
 
   // Add Item Modal
   document.getElementById("open-add-item-btn").addEventListener("click", function () {

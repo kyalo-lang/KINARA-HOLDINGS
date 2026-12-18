@@ -85,6 +85,11 @@ service cloud.firestore {
         allow read, write: if isAdmin();
       }
 
+      // 2b) Admin-Only Restock Orders (Daily / Weekly / Monthly stock purchases)
+      match /restock_orders/{orderId} {
+        allow read, write: if isAdmin();
+      }
+
       // 3) Daily Reports: branches/{branchId}/daily_reports/{dateKey}
       match /daily_reports/{dateKey} {
         allow read: if isAdmin() || (isBranchManager(branchId) && isBranchActive(branchId));

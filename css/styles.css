@@ -1005,81 +1005,101 @@ tr:hover td {
   pointer-events: none;
   overflow: hidden;
   background:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(212, 175, 55, 0.14), transparent 60%),
-    #0B0D11;
+    radial-gradient(ellipse 85% 55% at 50% -10%, rgba(212, 175, 55, 0.22), transparent 62%),
+    #0E121B;
 }
 
 .animated-bg::before,
 .animated-bg::after {
   content: "";
   position: absolute;
-  width: 65vmax;
-  height: 65vmax;
+  width: 68vmax;
+  height: 68vmax;
   border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.28;
+  filter: blur(68px);
+  opacity: 0.48;
   will-change: transform;
 }
 
 .animated-bg::before {
-  top: -20%;
-  left: -15%;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.55), transparent 65%);
-  animation: driftGold 18s ease-in-out infinite alternate;
+  top: -22%;
+  left: -18%;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.65), transparent 62%);
+  animation: driftGold 10s ease-in-out infinite alternate;
 }
 
 .animated-bg::after {
-  bottom: -25%;
-  right: -15%;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.45), transparent 65%);
-  animation: driftEmerald 22s ease-in-out infinite alternate;
+  bottom: -24%;
+  right: -16%;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.55), transparent 62%);
+  animation: driftEmerald 12s ease-in-out infinite alternate;
 }
 
 .bg-logo-watermark {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(72vw, 560px);
-  height: min(72vw, 560px);
+  width: min(72vw, 540px);
+  height: min(72vw, 540px);
   transform: translate(-50%, -50%) scale(1);
-  opacity: 0.055;
-  filter: grayscale(20%) contrast(1.1);
+  opacity: 0.09;
+  filter: contrast(1.15);
   background-size: contain;
   background-position: center;
   background-repeat: no-repeat;
-  animation: slowPulseLogo 14s ease-in-out infinite alternate;
+  animation: slowPulseLogo 8s ease-in-out infinite alternate;
 }
 
 .bg-grid-overlay {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(212, 175, 55, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(212, 175, 55, 0.04) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(circle at 50% 35%, black 25%, transparent 80%);
-  -webkit-mask-image: radial-gradient(circle at 50% 35%, black 25%, transparent 80%);
-  animation: panGrid 30s linear infinite;
+    linear-gradient(rgba(212, 175, 55, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 175, 55, 0.09) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(circle at 50% 40%, black 30%, transparent 85%);
+  -webkit-mask-image: radial-gradient(circle at 50% 40%, black 30%, transparent 85%);
+  animation: panGrid 12s linear infinite;
+}
+
+/* Rising luminous light streaks */
+.bg-streams {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(2px 2px at 15% 80%, rgba(212, 175, 55, 0.75), transparent),
+    radial-gradient(2px 2px at 35% 65%, rgba(16, 185, 129, 0.7), transparent),
+    radial-gradient(3px 3px at 55% 85%, rgba(212, 175, 55, 0.65), transparent),
+    radial-gradient(2px 2px at 75% 70%, rgba(56, 189, 248, 0.7), transparent),
+    radial-gradient(2px 2px at 90% 90%, rgba(212, 175, 55, 0.7), transparent);
+  background-size: 260px 260px;
+  animation: floatStreams 14s linear infinite;
+  opacity: 0.75;
 }
 
 @keyframes driftGold {
   0% { transform: translate(0, 0) scale(1); }
-  100% { transform: translate(18vw, 12vh) scale(1.15); }
+  100% { transform: translate(24vw, 16vh) scale(1.18); }
 }
 
 @keyframes driftEmerald {
   0% { transform: translate(0, 0) scale(1.05); }
-  100% { transform: translate(-18vw, -14vh) scale(0.95); }
+  100% { transform: translate(-24vw, -18vh) scale(0.95); }
 }
 
 @keyframes slowPulseLogo {
-  0% { transform: translate(-50%, -50%) scale(0.96) rotate(-1deg); opacity: 0.045; }
-  100% { transform: translate(-50%, -50%) scale(1.06) rotate(1deg); opacity: 0.075; }
+  0% { transform: translate(-50%, -50%) scale(0.94) rotate(-1.5deg); opacity: 0.07; }
+  100% { transform: translate(-50%, -50%) scale(1.08) rotate(1.5deg); opacity: 0.13; }
 }
 
 @keyframes panGrid {
   0% { background-position: 0 0; }
-  100% { background-position: 56px 56px; }
+  100% { background-position: 48px 48px; }
+}
+
+@keyframes floatStreams {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-260px); }
 }
 
 .landing-body > *:not(.animated-bg) {

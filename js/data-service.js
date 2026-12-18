@@ -614,6 +614,193 @@
     return updates.length;
   }
 
+  async function listRestockOrders(branchId) {
+    const bId = branchId || CFG.activeBranchId;
+    if (ensureFirebase()) {
+      const snap = await fbDb
+        .collection("branches")
+        .doc(bId)
+        .collection("restock_orders")
+        .orderBy("date", "desc")
+        .get();
+      const rows = [];
+      snap.forEach(function (doc) {
+        rows.push(Object.assign({ id: doc.id }, doc.data()));
+      });
+      return rows;
+    }
+    ensurePreviewSeeded(bId);
+    const list = pGet("restock_orders_" + bId, []);
+    return list.slice().sort(function (a, b) {
+      return String(b.date || "").localeCompare(String(a.date || ""));
+    });
+  }
+
+  async function adminRecordRestockOrder(branchId, order) {
+    const bId = branchId || CFG.activeBranchId;
+    const dateKey = order.date || getTodayDateKey();
+    const supplier = String(order.supplier || "General Supplier").trim();
+    const receiptNo = String(order.receiptNo || "").trim();
+    const items = Array.isArray(order.items) ? order.items : [];
+    const cleanItems = items
+      .filter(function (it) { return Number(it.addedQty) > 0 && String(it.name || "").trim(); })
+      .map(function (it) {
+        const addedQty = roundQty(it.addedQty);
+        const buyingPrice = roundMoney(it.buyingPrice);
+        const sellingPrice = roundMoney(it.sellingPrice);
+        return {
+          itemId: it.itemId || ("custom_" + Date.now() + "_" + Math.floor(Math.random() * 1000)),
+          isNew: !it.itemId,
+          name: String(it.name).trim(),
+          section: it.section || "moto_hardware",
+          category: String(it.category || "General").trim(),
+          unit: String(it.unit || "pcs").trim(),
+          addedQty: addedQty,
+          buyingPrice: buyingPrice,
+          sellingPrice: sellingPrice,
+          lineCost: roundMoney(addedQty * buyingPrice)
+        };
+      });
+
+    if (!cleanItems.length) {
+      throw new Error("Add at least one item with quantity > 0.");
+    }
+
+    let totalUnits = 0;
+    let totalCost = 0;
+    cleanItems.forEach(function (it) {
+      totalUnits += it.addedQty;
+      totalCost += it.lineCost;
+    });
+
+    const orderDoc = {
+      id: "ord_" + Date.now(),
+      branchId: bId,
+      date: dateKey,
+      supplier: supplier,
+      receiptNo: receiptNo,
+      items: cleanItems,
+      itemCount: cleanItems.length,
+      totalUnitsAdded: roundQty(totalUnits),
+      totalOrderCost: roundMoney(totalCost),
+      createdAtIso: new Date().toISOString()
+    };
+
+    if (ensureFirebase()) {
+      const branchRef = fbDb.collection("branches").doc(bId);
+      const batch = fbDb.batch();
+
+      for (let i = 0; i < cleanItems.length; i++) {
+        const line = cleanItems[i];
+        const invRef = branchRef.collection("inventory").doc(line.itemId);
+        const costRef = branchRef.collection("inventory_costs").doc(line.itemId);
+        const sectionMeta =
+          CFG.stockSections.find(function (s) { return s.id === line.section; }) ||
+          CFG.stockSections[0];
+
+        if (line.isNew) {
+          batch.set(invRef, {
+            id: line.itemId,
+            itemNo: 999,
+            branchId: bId,
+            section: sectionMeta.id,
+            sectionLabel: sectionMeta.label,
+            category: line.category,
+            name: line.name,
+            unit: line.unit,
+            qty: line.addedQty,
+            sellingPrice: line.sellingPrice,
+            active: true,
+            updatedAt: global.firebase.firestore.FieldValue.serverTimestamp()
+          });
+        } else {
+          const snap = await invRef.get();
+          const curQty = snap.exists ? (Number(snap.data().qty) || 0) : 0;
+          const patch = {
+            qty: roundQty(curQty + line.addedQty),
+            updatedAt: global.firebase.firestore.FieldValue.serverTimestamp()
+          };
+          if (line.sellingPrice > 0) patch.sellingPrice = line.sellingPrice;
+          batch.set(invRef, patch, { merge: true });
+        }
+
+        if (line.buyingPrice > 0 || supplier) {
+          batch.set(
+            costRef,
+            {
+              buyingPrice: line.buyingPrice,
+              totalCost: line.lineCost,
+              supplier: supplier,
+              updatedAt: global.firebase.firestore.FieldValue.serverTimestamp()
+            },
+            { merge: true }
+          );
+        }
+      }
+
+      const orderRef = branchRef.collection("restock_orders").doc(orderDoc.id);
+      batch.set(
+        orderRef,
+        Object.assign({}, orderDoc, {
+          createdAt: global.firebase.firestore.FieldValue.serverTimestamp()
+        })
+      );
+      await batch.commit();
+      return orderDoc;
+    }
+
+    // Preview Mode
+    ensurePreviewSeeded(bId);
+    const inv = pGet("inventory_" + bId, []);
+    const costs = pGet("inventory_costs_" + bId, {});
+    const invMap = {};
+    inv.forEach(function (x) { invMap[x.id] = x; });
+
+    cleanItems.forEach(function (line) {
+      const sectionMeta =
+        CFG.stockSections.find(function (s) { return s.id === line.section; }) ||
+        CFG.stockSections[0];
+      if (invMap[line.itemId]) {
+        invMap[line.itemId].qty = roundQty((Number(invMap[line.itemId].qty) || 0) + line.addedQty);
+        if (line.sellingPrice > 0) {
+          invMap[line.itemId].sellingPrice = line.sellingPrice;
+        }
+      } else {
+        const created = {
+          id: line.itemId,
+          itemNo: inv.length + 1,
+          branchId: bId,
+          section: sectionMeta.id,
+          sectionLabel: sectionMeta.label,
+          category: line.category,
+          name: line.name,
+          unit: line.unit,
+          qty: line.addedQty,
+          sellingPrice: line.sellingPrice,
+          active: true
+        };
+        inv.push(created);
+        invMap[line.itemId] = created;
+      }
+
+      if (line.buyingPrice > 0 || supplier) {
+        costs[line.itemId] = {
+          buyingPrice: line.buyingPrice,
+          totalCost: line.lineCost,
+          supplier: supplier
+        };
+      }
+    });
+
+    pSet("inventory_" + bId, inv);
+    pSet("inventory_costs_" + bId, costs);
+
+    const orders = pGet("restock_orders_" + bId, []);
+    orders.unshift(orderDoc);
+    pSet("restock_orders_" + bId, orders);
+    return orderDoc;
+  }
+
   async function adminSeedBranchInventory(branchId) {
     const bId = branchId || CFG.activeBranchId;
     const publicSeed = Array.isArray(global.KNR_PUBLIC_CATALOG_SEED)
@@ -1193,6 +1380,8 @@
     getAdminInventoryCosts: getAdminInventoryCosts,
     adminSaveInventoryItem: adminSaveInventoryItem,
     adminBatchUpdateInventory: adminBatchUpdateInventory,
+    listRestockOrders: listRestockOrders,
+    adminRecordRestockOrder: adminRecordRestockOrder,
     adminSeedBranchInventory: adminSeedBranchInventory,
     getDailyReport: getDailyReport,
     listDailyReports: listDailyReports,
