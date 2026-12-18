@@ -138,6 +138,9 @@
             ? `<span class="font-mono font-bold text-gold">${SVC.formatKes(sell)}</span>`
             : `<span class="badge badge-muted">Price Pending (Admin)</span>`;
 
+          const dateAddedLabel = it.dateAdded ? `Added: ${SVC.escapeHtml(it.dateAdded)}` : "Added: Initial Stock";
+          const restockLabel = it.lastRestockedDate ? ` • Restocked: ${SVC.escapeHtml(it.lastRestockedDate)}` : "";
+
           return `
             <div class="item-card row-layout">
               <div>
@@ -146,6 +149,8 @@
                   <span>#${it.itemNo || "-"}</span>
                   <span>&bull;</span>
                   <span>${SVC.escapeHtml(it.category || it.sectionLabel)}</span>
+                  <span>&bull;</span>
+                  <span class="font-mono text-xs">${dateAddedLabel}${restockLabel}</span>
                 </div>
               </div>
               <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">

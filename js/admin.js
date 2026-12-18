@@ -745,12 +745,16 @@
       const margin = sell > 0 && buy > 0 ? SVC.roundMoney(sell - buy) : null;
       const marginPct = margin !== null && buy > 0 ? Math.round((margin / buy) * 100) : null;
 
+      const dateAddedLabel = it.dateAdded || "Initial Stock";
+      const restockLabel = it.lastRestockedDate ? " • Restocked: " + it.lastRestockedDate : "";
+
       return `
         <tr data-item-id="${SVC.escapeHtml(it.id)}">
           <td class="font-mono text-xs">${it.itemNo || "-"}</td>
           <td>
             <div class="font-semibold">${SVC.escapeHtml(it.name)}</div>
             <div class="text-xs text-muted">${SVC.escapeHtml(it.category || "")}${cost.supplier ? " • " + SVC.escapeHtml(cost.supplier) : ""}</div>
+            <div class="text-xs font-mono text-gold">Added: ${SVC.escapeHtml(dateAddedLabel)}${SVC.escapeHtml(restockLabel)}</div>
           </td>
           <td class="text-xs">${SVC.escapeHtml(it.unit || "pcs")}</td>
           <td class="font-mono">${buy > 0 ? SVC.formatKes(buy) : "-"}</td>
@@ -1108,6 +1112,8 @@
 
   // Add Item Modal
   document.getElementById("open-add-item-btn").addEventListener("click", function () {
+    const dtEl = document.getElementById("new-item-date");
+    if (dtEl) dtEl.value = SVC.getTodayDateKey();
     document.getElementById("add-item-modal").classList.remove("hidden");
   });
   document.getElementById("close-add-item-btn").addEventListener("click", function () {
@@ -1123,6 +1129,7 @@
           name: document.getElementById("new-item-name").value,
           category: document.getElementById("new-item-category").value,
           unit: document.getElementById("new-item-unit").value,
+          dateAdded: (document.getElementById("new-item-date") && document.getElementById("new-item-date").value) || SVC.getTodayDateKey(),
           qty: Number(document.getElementById("new-item-qty").value) || 0,
           sellingPrice: Number(document.getElementById("new-item-sell").value) || 0,
           itemNo: inventory.length + 1

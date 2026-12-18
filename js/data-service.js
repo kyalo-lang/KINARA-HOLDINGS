@@ -528,6 +528,8 @@
       unit: String(item.unit || "pcs").trim(),
       qty: roundQty(item.qty),
       sellingPrice: roundMoney(item.sellingPrice),
+      dateAdded: String(item.dateAdded || getTodayDateKey()).trim(),
+      lastRestockedDate: item.lastRestockedDate ? String(item.lastRestockedDate).trim() : "",
       active: item.active !== false
     };
 
@@ -710,6 +712,8 @@
             unit: line.unit,
             qty: line.addedQty,
             sellingPrice: line.sellingPrice,
+            dateAdded: dateKey,
+            lastRestockedDate: dateKey,
             active: true,
             updatedAt: global.firebase.firestore.FieldValue.serverTimestamp()
           });
@@ -718,8 +722,12 @@
           const curQty = snap.exists ? (Number(snap.data().qty) || 0) : 0;
           const patch = {
             qty: roundQty(curQty + line.addedQty),
+            lastRestockedDate: dateKey,
             updatedAt: global.firebase.firestore.FieldValue.serverTimestamp()
           };
+          if (snap.exists && !snap.data().dateAdded) {
+            patch.dateAdded = "Initial Stock";
+          }
           if (line.sellingPrice > 0) patch.sellingPrice = line.sellingPrice;
           batch.set(invRef, patch, { merge: true });
         }
@@ -762,6 +770,10 @@
         CFG.stockSections[0];
       if (invMap[line.itemId]) {
         invMap[line.itemId].qty = roundQty((Number(invMap[line.itemId].qty) || 0) + line.addedQty);
+        if (!invMap[line.itemId].dateAdded) {
+          invMap[line.itemId].dateAdded = "Initial Stock";
+        }
+        invMap[line.itemId].lastRestockedDate = dateKey;
         if (line.sellingPrice > 0) {
           invMap[line.itemId].sellingPrice = line.sellingPrice;
         }
@@ -777,6 +789,8 @@
           unit: line.unit,
           qty: line.addedQty,
           sellingPrice: line.sellingPrice,
+          dateAdded: dateKey,
+          lastRestockedDate: dateKey,
           active: true
         };
         inv.push(created);
@@ -834,6 +848,7 @@
           invRef,
           Object.assign({}, item, {
             branchId: bId,
+            dateAdded: item.dateAdded || "Initial Stock",
             updatedAt: global.firebase.firestore.FieldValue.serverTimestamp()
           })
         );
@@ -854,7 +869,7 @@
     }
 
     const cloned = publicSeed.map(function (it) {
-      return Object.assign({}, it, { branchId: bId });
+      return Object.assign({}, it, { branchId: bId, dateAdded: it.dateAdded || "Initial Stock" });
     });
     pSet("inventory_" + bId, cloned);
     pSet("inventory_costs_" + bId, Object.assign({}, costsSeed));
