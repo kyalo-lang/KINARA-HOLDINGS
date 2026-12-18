@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F1115" />
+  <title>Manager Profile — KNR Group 1</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="has-bottom-nav">
+  <header id="knr-top-header" class="top-header"></header>
+
+  <main id="knr-main" class="container">
+    <section class="card card-gold">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:18px;">
+        <div id="avatar-wrap">
+          <div class="avatar-placeholder">DM</div>
+        </div>
+        <div style="flex:1;min-width:220px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+            <span id="branch-pill" class="badge badge-gold">KNR Group 1</span>
+            <span class="badge badge-emerald">Branch Manager</span>
+          </div>
+          <h1 id="mgr-name" class="text-xl font-bold mt-2">Denis Mutinda</h1>
+          <p id="mgr-phone" class="text-sm text-muted font-mono mt-1">+254740718433</p>
+          <p id="mgr-email" class="text-xs text-muted mt-1"></p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:200px;">
+          <label for="photo-file-input" class="btn btn-gold btn-sm" style="cursor:pointer;">
+            Upload / Update Photo
+          </label>
+          <input type="file" id="photo-file-input" accept="image/*" class="sr-only" />
+          <span id="upload-status" class="text-xs text-muted" style="text-align:center;">
+            Cloudinary face-cropped avatar
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid grid-3 mt-4">
+      <div class="kpi-card">
+        <div class="kpi-label">Submitted Reports</div>
+        <div id="kpi-report-count" class="kpi-value text-gold">0</div>
+        <div class="kpi-meta">Locked daily records</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Cumulative Recorded Sales</div>
+        <div id="kpi-total-sales" class="kpi-value text-emerald">KES 0</div>
+        <div class="kpi-meta">Retail + Barbershop + Charging</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Quick Action</div>
+        <div class="mt-2" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a href="daily-report.html" class="btn btn-emerald btn-sm">Open Daily Ops</a>
+          <a href="stock.html" class="btn btn-secondary btn-sm">View Stock</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card mt-4">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Submitted Daily Reports History</h2>
+          <p class="card-subtitle">Read-only ledger across calendar dates (includes any Owner Admin updates)</p>
+        </div>
+        <input type="month" id="history-month-filter" class="input input-sm" style="width:auto;min-width:160px;" aria-label="Filter by month" />
+      </div>
+
+      <div id="history-list" class="item-list">
+        <div class="text-sm text-muted">Loading submitted reports...</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Read-Only Report Detail Modal -->
+  <div id="report-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <div class="card-header">
+        <div>
+          <h3 id="modal-title" class="card-title">Daily Report Details</h3>
+          <p id="modal-subtitle" class="card-subtitle"></p>
+        </div>
+        <button type="button" id="close-modal-btn" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <nav id="knr-bottom-nav" class="bottom-nav" aria-label="Mobile Navigation"></nav>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script src="js/config.js"></script>
+  <script src="js/public-catalog-seed.js"></script>
+  <script src="js/data-service.js"></script>
+  <script src="js/auth-ui.js"></script>
+  <script>
+    (async function () {
+      const CFG = window.KNR_CONFIG;
+      const SVC = window.KNR_SERVICE;
+      const UI = window.KNR_UI;
+
+      const ctx = await UI.requireAuth({ requiredRole: "manager", activePage: "manager" });
+      if (!ctx || ctx.lockedByKillSwitch) return;
+
+      const user = ctx.user;
+      const branch = ctx.branch;
+      const branchMeta = CFG.getBranchMeta(CFG.activeBranchId);
+
+      document.getElementById("branch-pill").textContent = branch.branchName || branchMeta.branchName;
+      document.getElementById("mgr-name").textContent = user.name || branchMeta.managerName;
+      document.getElementById("mgr-phone").textContent = user.phone || branchMeta.managerPhone;
+      document.getElementById("mgr-email").textContent = user.email || "";
+
+      function renderAvatar(url) {
+        const wrap = document.getElementById("avatar-wrap");
+        if (url) {
+          const transformed = SVC.getFaceAvatarUrl(url);
+          wrap.innerHTML = `<img src="${SVC.escapeHtml(transformed)}" alt="Manager Avatar" class="avatar-lg" />`;
+        } else {
+          const initials = (user.name || branchMeta.managerName || "DM")
+            .split(" ")
+            .map(function (p) { return p[0]; })
+            .join("")
+            .slice(0, 2)
+            .toUpperCase();
+          wrap.innerHTML = `<div class="avatar-placeholder">${SVC.escapeHtml(initials)}</div>`;
+        }
+      }
+
+      renderAvatar(user.photoUrl);
+
+      // Cloudinary Photo Upload
+      const fileInput = document.getElementById("photo-file-input");
+      const uploadStatus = document.getElementById("upload-status");
+      fileInput.addEventListener("change", async function () {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        uploadStatus.textContent = "Uploading photo...";
+        try {
+          const url = await SVC.uploadManagerPhotoToCloudinary(user, CFG.activeBranchId, file);
+          renderAvatar(url);
+          uploadStatus.textContent = "Photo updated!";
+          UI.showToast("Profile photo updated successfully.", "success");
+        } catch (err) {
+          uploadStatus.textContent = "Upload failed";
+          UI.showToast(err.message || "Could not upload profile photo.", "error");
+        } finally {
+          fileInput.value = "";
+        }
+      });
+
+      // Load submitted reports history
+      const allReports = await SVC.listDailyReports(CFG.activeBranchId);
+      const historyList = document.getElementById("history-list");
+      const monthFilter = document.getElementById("history-month-filter");
+
+      function updateKpis(reports) {
+        document.getElementById("kpi-report-count").textContent = String(reports.length);
+        const sum = reports.reduce(function (acc, r) {
+          return acc + (r.totals ? Number(r.totals.grandTotal) || 0 : 0);
+        }, 0);
+        document.getElementById("kpi-total-sales").textContent = SVC.formatKes(sum);
+      }
+
+      function openReportModal(report) {
+        const t = report.totals || SVC.computeReportTotals(report);
+        document.getElementById("modal-title").textContent = "Daily Report — " + report.date;
+        document.getElementById("modal-subtitle").textContent =
+          (report.adminOverride && report.adminOverride.overridden)
+            ? "Locked • Updated by Owner Admin (" + (report.adminOverride.overriddenAtIso || "").slice(0, 10) + ")"
+            : "Submitted & Locked";
+
+        const retailRows = (report.retailItems || []).length
+          ? (report.retailItems || []).map(function (it) {
+              return `
+                <tr>
+                  <td>${SVC.escapeHtml(it.name)}<div class="text-xs text-muted">${SVC.escapeHtml(it.sectionLabel || "")}</div></td>
+                  <td class="font-mono">${it.qty} ${SVC.escapeHtml(it.unit || "pcs")}</td>
+                  <td class="font-mono">${SVC.formatKes(it.sellingPrice)}</td>
+                  <td class="font-mono text-emerald">${SVC.formatKes(it.lineTotal)}</td>
+                </tr>
+              `;
+            }).join("")
+          : `<tr><td colspan="4" class="text-muted">No retail items sold on this date.</td></tr>`;
+
+        const overrideBanner = report.adminOverride && report.adminOverride.overridden
+          ? `<div class="banner banner-gold mb-3">
+               <div>
+                 <strong>Admin Update Applied</strong>
+                 <div class="text-xs mt-1">Reason: ${SVC.escapeHtml(report.adminOverride.reason || "Adjustment")}</div>
+               </div>
+             </div>`
+          : "";
+
+        document.getElementById("modal-body").innerHTML = `
+          ${overrideBanner}
+          <div class="grid grid-3 mb-3">
+            <div class="kpi-card">
+              <div class="kpi-label">Retail Sales</div>
+              <div class="kpi-value text-gold">${SVC.formatKes(t.retailAmount)}</div>
+              <div class="kpi-meta">${t.retailUnits} units</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Barbershop</div>
+              <div class="kpi-value text-emerald">${SVC.formatKes(t.barbershopAmount)}</div>
+              <div class="kpi-meta">${t.barbershopCount} customers</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Phone Charging</div>
+              <div class="kpi-value">${SVC.formatKes(t.phoneChargingAmount)}</div>
+              <div class="kpi-meta">${t.phoneChargingCount} phones</div>
+            </div>
+          </div>
+
+          <div class="kpi-card mb-3" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div class="kpi-label">Day Grand Total</div>
+              <div class="kpi-value text-emerald">${SVC.formatKes(t.grandTotal)}</div>
+            </div>
+            <div class="text-xs text-muted font-mono">
+              Cash: ${SVC.formatKes(t.totalCash)} &bull; M-Pesa: ${SVC.formatKes(t.totalMpesa)}
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Qty</th>
+                  <th>Unit Price</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody>${retailRows}</tbody>
+            </table>
+          </div>
+          ${report.notes ? `<p class="text-xs text-muted mt-3"><strong>Notes:</strong> ${SVC.escapeHtml(report.notes)}</p>` : ""}
+        `;
+
+        document.getElementById("report-modal").classList.remove("hidden");
+      }
+
+      function renderHistory() {
+        const monthVal = monthFilter.value;
+        const filtered = monthVal
+          ? allReports.filter(function (r) { return String(r.date || "").startsWith(monthVal); })
+          : allReports;
+
+        updateKpis(filtered);
+
+        if (!filtered.length) {
+          historyList.innerHTML = `
+            <div class="item-card">
+              <div class="text-sm text-muted">No submitted daily reports found${monthVal ? " for " + SVC.escapeHtml(monthVal) : ""}.</div>
+              <div><a href="daily-report.html" class="btn btn-gold btn-sm">Record Today's Operations</a></div>
+            </div>
+          `;
+          return;
+        }
+
+        historyList.innerHTML = filtered.map(function (r, idx) {
+          const t = r.totals || SVC.computeReportTotals(r);
+          const hasOverride = r.adminOverride && r.adminOverride.overridden;
+          return `
+            <div class="item-card row-layout">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="item-name font-mono">${SVC.escapeHtml(r.date)}</span>
+                  <span class="badge badge-emerald">Submitted &amp; Locked</span>
+                  ${hasOverride ? `<span class="badge badge-gold">Admin Updated</span>` : ""}
+                </div>
+                <div class="item-meta mt-1">
+                  <span>Retail: ${t.retailUnits} units (${SVC.formatKes(t.retailAmount)})</span>
+                  <span>&bull;</span>
+                  <span>Kinyozi: ${t.barbershopCount} (${SVC.formatKes(t.barbershopAmount)})</span>
+                  <span>&bull;</span>
+                  <span>Charging: ${t.phoneChargingCount} (${SVC.formatKes(t.phoneChargingAmount)})</span>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="font-mono font-bold text-emerald">${SVC.formatKes(t.grandTotal)}</div>
+                <button type="button" class="btn btn-secondary btn-sm view-report-btn" data-idx="${idx}">View</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        historyList.querySelectorAll(".view-report-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const idx = Number(btn.getAttribute("data-idx"));
+            openReportModal(filtered[idx]);
+          });
+        });
+      }
+
+      document.getElementById("close-modal-btn").addEventListener("click", function () {
+        document.getElementById("report-modal").classList.add("hidden");
+      });
+      document.getElementById("report-modal").addEventListener("click", function (e) {
+        if (e.target.id === "report-modal") {
+          document.getElementById("report-modal").classList.add("hidden");
+        }
+      });
+
+      monthFilter.addEventListener("change", renderHistory);
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>

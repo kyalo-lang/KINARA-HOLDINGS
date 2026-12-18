@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------------
+    // Helper Functions
+    // ------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return hasUserProfile() && userDoc().role == 'admin';
+    }
+
+    function isBranchManager(branchId) {
+      return hasUserProfile()
+        && userDoc().role == 'manager'
+        && userDoc().branchId == branchId
+        && userDoc().active != false;
+    }
+
+    function isBranchActive(branchId) {
+      return !exists(/databases/$(database)/documents/branches/$(branchId))
+        || get(/databases/$(database)/documents/branches/$(branchId)).data.killSwitch != true;
+    }
+
+    // ------------------------------------------------------------------------
+    // User Profiles: users/{uid}
+    // Managers can read their own profile and update ONLY their photoUrl / updatedAt.
+    // Admins can read/write all user profiles.
+    // ------------------------------------------------------------------------
+    match /users/{uid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+
+      allow create, delete: if isAdmin();
+
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && request.auth.uid == uid
+        && isBranchActive(resource.data.branchId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photoUrl', 'photoUpdatedAt'])
+      );
+    }
+
+    // ------------------------------------------------------------------------
+    // Branches & Branch-Scoped Data: branches/{branchId}
+    // Note: No expenses collection exists anywhere in this schema.
+    // ------------------------------------------------------------------------
+    match /branches/{branchId} {
+      allow read: if isAdmin() || isBranchManager(branchId);
+      allow create, update, delete: if isAdmin();
+
+      // 1) Manager-visible Inventory (Selling Price & Qty only — NO Buying Price)
+      match /inventory/{itemId} {
+        allow read: if isAdmin() || (isBranchManager(branchId) && isBranchActive(branchId));
+
+        // Only Admin can create, delete, or alter prices/details.
+        // Manager may ONLY decrement `qty` as part of a daily report batch write
+        // (cannot increase stock, cannot touch sellingPrice/name/section/buyingPrice).
+        allow create, delete: if isAdmin();
+        allow update: if isAdmin() || (
+          isBranchManager(branchId)
+          && isBranchActive(branchId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty', 'updatedAt'])
+          && request.resource.data.qty is number
+          && request.resource.data.qty >= 0
+          && request.resource.data.qty <= resource.data.qty
+        );
+      }
+
+      // 2) Admin-Only Cost / Buying Price Subcollection
+      // Strictly denied to branch managers so buying prices & margins can never be read.
+      match /inventory_costs/{itemId} {
+        allow read, write: if isAdmin();
+      }
+
+      // 3) Daily Reports: branches/{branchId}/daily_reports/{dateKey}
+      match /daily_reports/{dateKey} {
+        allow read: if isAdmin() || (isBranchManager(branchId) && isBranchActive(branchId));
+
+        // Manager can submit a new report for a date only if it does not already exist
+        // AND must submit it with status == 'submitted_locked'.
+        allow create: if isAdmin() || (
+          isBranchManager(branchId)
+          && isBranchActive(branchId)
+          && request.resource.data.branchId == branchId
+          && request.resource.data.managerUid == request.auth.uid
+          && request.resource.data.status == 'submitted_locked'
+        );
+
+        // Once created/locked, ONLY Admin can edit/override or delete a daily report.
+        allow update, delete: if isAdmin();
+      }
+    }
+  }
+}

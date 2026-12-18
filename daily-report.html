@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F1115" />
+  <title>Daily Operations — KNR Group 1</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="has-bottom-nav">
+  <header id="knr-top-header" class="top-header"></header>
+
+  <main id="knr-main" class="container">
+    <!-- Date & Status Header -->
+    <section class="card card-gold mb-4">
+      <div class="card-header" style="margin-bottom:0;">
+        <div>
+          <span class="badge badge-gold">KNR Group 1 • Daily Operations</span>
+          <h1 class="text-xl font-bold mt-2">Daily Activity &amp; Sales</h1>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="prev-day-btn" class="btn btn-secondary btn-sm" aria-label="Previous day">&larr;</button>
+          <input type="date" id="report-date" class="input input-sm font-mono" style="width:auto;" aria-label="Select Report Date" />
+          <button type="button" id="next-day-btn" class="btn btn-secondary btn-sm" aria-label="Next day">&rarr;</button>
+        </div>
+      </div>
+      <div id="date-status-banner" class="mt-3"></div>
+    </section>
+
+    <!-- Locked Read-Only View -->
+    <section id="locked-view" class="hidden"></section>
+
+    <!-- Editable Open Day View -->
+    <section id="open-form-view" class="hidden">
+      <!-- 1. Retail Sales -->
+      <div class="card mb-4">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">1. Retail Stock Sales</h2>
+            <p class="card-subtitle">Tap + / &minus; to record units sold using Admin selling prices (auto-deducts stock)</p>
+          </div>
+          <div style="text-align:right;">
+            <div class="text-xs text-muted">Retail Subtotal</div>
+            <div id="retail-subtotal-display" class="font-mono font-bold text-gold">KES 0</div>
+          </div>
+        </div>
+
+        <div class="tabs mb-3" role="tablist">
+          <button type="button" class="tab-btn active" data-section="moto_hardware">Moto &amp; Hardware</button>
+          <button type="button" class="tab-btn" data-section="mobile_tech">Mobile &amp; Tech</button>
+          <button type="button" class="tab-btn" data-section="lifestyle_sundries">Lifestyle &amp; Sundries</button>
+        </div>
+
+        <div class="form-group mb-3">
+          <input type="search" id="retail-search" class="input" placeholder="Search stock item to record sale..." />
+        </div>
+
+        <div id="retail-picker-list" class="item-list" style="max-height:420px;overflow-y:auto;padding-right:4px;"></div>
+
+        <!-- Retail Cash / M-Pesa Split -->
+        <div class="grid grid-2 mt-4" style="border-top:1px solid var(--border-subtle);padding-top:14px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="retail-cash" class="form-label">Retail Cash Collected (KES)</label>
+            <input type="number" id="retail-cash" class="input font-mono" min="0" step="1" value="0" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="retail-mpesa" class="form-label">Retail M-Pesa Collected (KES)</label>
+            <input type="number" id="retail-mpesa" class="input font-mono" min="0" step="1" value="0" />
+          </div>
+        </div>
+        <div class="chip-row mt-2">
+          <button type="button" id="retail-all-cash" class="chip-btn">All Retail Cash</button>
+          <button type="button" id="retail-all-mpesa" class="chip-btn">All Retail M-Pesa</button>
+        </div>
+      </div>
+
+      <!-- 2. Barbershop (Kinyozi) -->
+      <div class="card mb-4">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">2. Barbershop (Kinyozi)</h2>
+            <p class="card-subtitle" id="barber-rate-hint">Tap to record customers served &amp; amounts collected</p>
+          </div>
+          <div style="text-align:right;">
+            <div class="text-xs text-muted">Barbershop Total</div>
+            <div id="barber-subtotal-display" class="font-mono font-bold text-emerald">KES 0</div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+          <div>
+            <div class="form-label">Customers Served (How Many)</div>
+            <div class="text-xs text-muted">Use + / &minus; tap controls</div>
+          </div>
+          <div class="stepper">
+            <button type="button" class="stepper-btn minus" id="barber-minus" aria-label="Decrease customers">&minus;</button>
+            <span class="stepper-val" id="barber-count-val">0</span>
+            <button type="button" class="stepper-btn plus" id="barber-plus" aria-label="Increase customers">+</button>
+          </div>
+        </div>
+
+        <div class="chip-row mb-3">
+          <button type="button" class="chip-btn barber-add-chip" data-add="1">+1 Customer</button>
+          <button type="button" class="chip-btn barber-add-chip" data-add="5">+5 Customers</button>
+          <button type="button" class="chip-btn" id="barber-calc-cash">Fill Expected &rarr; Cash</button>
+          <button type="button" class="chip-btn" id="barber-calc-mpesa">Fill Expected &rarr; M-Pesa</button>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="barber-cash" class="form-label">Kinyozi Cash (KES)</label>
+            <input type="number" id="barber-cash" class="input font-mono" min="0" step="1" value="0" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="barber-mpesa" class="form-label">Kinyozi M-Pesa (KES)</label>
+            <input type="number" id="barber-mpesa" class="input font-mono" min="0" step="1" value="0" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Phone Charging -->
+      <div class="card mb-4">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">3. Phone Charging</h2>
+            <p class="card-subtitle" id="charging-rate-hint">Tap to record phones charged &amp; amounts collected</p>
+          </div>
+          <div style="text-align:right;">
+            <div class="text-xs text-muted">Charging Total</div>
+            <div id="charging-subtotal-display" class="font-mono font-bold text-emerald">KES 0</div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+          <div>
+            <div class="form-label">Phones Charged (How Many)</div>
+            <div class="text-xs text-muted">Use + / &minus; tap controls</div>
+          </div>
+          <div class="stepper">
+            <button type="button" class="stepper-btn minus" id="charging-minus" aria-label="Decrease phones">&minus;</button>
+            <span class="stepper-val" id="charging-count-val">0</span>
+            <button type="button" class="stepper-btn plus" id="charging-plus" aria-label="Increase phones">+</button>
+          </div>
+        </div>
+
+        <div class="chip-row mb-3">
+          <button type="button" class="chip-btn charging-add-chip" data-add="1">+1 Phone</button>
+          <button type="button" class="chip-btn charging-add-chip" data-add="5">+5 Phones</button>
+          <button type="button" class="chip-btn" id="charging-calc-cash">Fill Expected &rarr; Cash</button>
+          <button type="button" class="chip-btn" id="charging-calc-mpesa">Fill Expected &rarr; M-Pesa</button>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="charging-cash" class="form-label">Charging Cash (KES)</label>
+            <input type="number" id="charging-cash" class="input font-mono" min="0" step="1" value="0" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="charging-mpesa" class="form-label">Charging M-Pesa (KES)</label>
+            <input type="number" id="charging-mpesa" class="input font-mono" min="0" step="1" value="0" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional Shift Notes -->
+      <div class="card mb-4">
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="report-notes" class="form-label">Daily Notes (Optional)</label>
+          <textarea id="report-notes" class="textarea" placeholder="Any stock observations or customer notes for Owner Admin..."></textarea>
+        </div>
+      </div>
+
+      <!-- Sticky Summary & Submit-Lock Bar -->
+      <div class="sticky-submit-bar">
+        <div>
+          <div class="text-xs text-muted">Day Grand Total (Retail + Kinyozi + Charging)</div>
+          <div id="grand-total-display" class="text-xl font-bold font-mono text-emerald">KES 0</div>
+          <div id="grand-split-display" class="text-xs text-muted font-mono">Cash: KES 0 • M-Pesa: KES 0</div>
+        </div>
+        <button type="button" id="submit-report-btn" class="btn btn-gold btn-lg">
+          Submit Daily Report &amp; Lock
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <nav id="knr-bottom-nav" class="bottom-nav" aria-label="Mobile Navigation"></nav>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script src="js/config.js"></script>
+  <script src="js/public-catalog-seed.js"></script>
+  <script src="js/data-service.js"></script>
+  <script src="js/auth-ui.js"></script>
+  <script>
+    (async function () {
+      const CFG = window.KNR_CONFIG;
+      const SVC = window.KNR_SERVICE;
+      const UI = window.KNR_UI;
+
+      const ctx = await UI.requireAuth({ requiredRole: "manager", activePage: "daily-report" });
+      if (!ctx || ctx.lockedByKillSwitch) return;
+
+      const user = ctx.user;
+      const branch = ctx.branch;
+      const rates = (branch && branch.defaultRates) || CFG.getBranchMeta(CFG.activeBranchId).defaultRates;
+      const barberRate = Number(rates.barbershopRateKes) || 100;
+      const chargingRate = Number(rates.phoneChargingRateKes) || 20;
+
+      document.getElementById("barber-rate-hint").textContent =
+        "Default rate: " + SVC.formatKes(barberRate) + " per customer (editable Cash/M-Pesa)";
+      document.getElementById("charging-rate-hint").textContent =
+        "Default rate: " + SVC.formatKes(chargingRate) + " per phone (editable Cash/M-Pesa)";
+
+      let inventory = await SVC.getInventory(CFG.activeBranchId);
+      let activeSection = "moto_hardware";
+      let cartQty = {}; // itemId -> qty sold
+      let barberCount = 0;
+      let chargingCount = 0;
+
+      const dateInput = document.getElementById("report-date");
+      dateInput.value = SVC.getTodayDateKey();
+
+      function shiftDate(deltaDays) {
+        const parts = dateInput.value.split("-").map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2] + deltaDays);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, "0");
+        const d = String(dt.getDate()).padStart(2, "0");
+        dateInput.value = `${y}-${m}-${d}`;
+        loadDateState();
+      }
+
+      document.getElementById("prev-day-btn").addEventListener("click", function () { shiftDate(-1); });
+      document.getElementById("next-day-btn").addEventListener("click", function () { shiftDate(1); });
+      dateInput.addEventListener("change", loadDateState);
+
+      function getRetailAmount() {
+        let total = 0;
+        inventory.forEach(function (it) {
+          const q = Number(cartQty[it.id]) || 0;
+          if (q > 0) total += q * (Number(it.sellingPrice) || 0);
+        });
+        return SVC.roundMoney(total);
+      }
+
+      function recalcDisplays() {
+        const retailAmt = getRetailAmount();
+        document.getElementById("retail-subtotal-display").textContent = SVC.formatKes(retailAmt);
+
+        const bCash = Number(document.getElementById("barber-cash").value) || 0;
+        const bMpesa = Number(document.getElementById("barber-mpesa").value) || 0;
+        const barberAmt = SVC.roundMoney(bCash + bMpesa);
+        document.getElementById("barber-subtotal-display").textContent = SVC.formatKes(barberAmt);
+
+        const cCash = Number(document.getElementById("charging-cash").value) || 0;
+        const cMpesa = Number(document.getElementById("charging-mpesa").value) || 0;
+        const chargingAmt = SVC.roundMoney(cCash + cMpesa);
+        document.getElementById("charging-subtotal-display").textContent = SVC.formatKes(chargingAmt);
+
+        const rCash = Number(document.getElementById("retail-cash").value) || 0;
+        const rMpesa = Number(document.getElementById("retail-mpesa").value) || 0;
+
+        const grandTotal = SVC.roundMoney(retailAmt + barberAmt + chargingAmt);
+        const totalCash = SVC.roundMoney(rCash + bCash + cCash);
+        const totalMpesa = SVC.roundMoney(rMpesa + bMpesa + cMpesa);
+
+        document.getElementById("grand-total-display").textContent = SVC.formatKes(grandTotal);
+        document.getElementById("grand-split-display").textContent =
+          "Cash: " + SVC.formatKes(totalCash) + " • M-Pesa: " + SVC.formatKes(totalMpesa);
+      }
+
+      function renderRetailPicker() {
+        const q = (document.getElementById("retail-search").value || "").trim().toLowerCase();
+        const filtered = inventory.filter(function (it) {
+          if (it.section !== activeSection) return false;
+          if (!q) return true;
+          return String(it.name || "").toLowerCase().includes(q) ||
+                 String(it.category || "").toLowerCase().includes(q);
+        });
+
+        const listEl = document.getElementById("retail-picker-list");
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="text-sm text-muted">No matching items in this section.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(function (it) {
+          const avail = Number(it.qty) || 0;
+          const sell = Number(it.sellingPrice) || 0;
+          const chosen = Number(cartQty[it.id]) || 0;
+          const step = String(it.unit || "").toLowerCase() === "kgs" ? 0.5 : 1;
+          const canSell = avail > 0 && sell > 0;
+
+          return `
+            <div class="item-card row-layout" style="${chosen > 0 ? "border-color:var(--border-gold);background:rgba(212,175,55,0.05);" : ""}">
+              <div>
+                <div class="item-name">${SVC.escapeHtml(it.name)}</div>
+                <div class="item-meta mt-1">
+                  <span>Stock: <strong>${avail} ${SVC.escapeHtml(it.unit || "pcs")}</strong></span>
+                  <span>&bull;</span>
+                  <span>${sell > 0 ? `<strong class="text-gold">${SVC.formatKes(sell)}</strong>` : `<span class="text-warning">Price pending Admin</span>`}</span>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="stepper">
+                  <button type="button" class="stepper-btn minus item-minus" data-id="${SVC.escapeHtml(it.id)}" data-step="${step}" ${chosen <= 0 ? "disabled" : ""}>&minus;</button>
+                  <span class="stepper-val">${chosen}</span>
+                  <button type="button" class="stepper-btn plus item-plus" data-id="${SVC.escapeHtml(it.id)}" data-step="${step}" ${(!canSell || chosen + step > avail) ? "disabled" : ""}>+</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        listEl.querySelectorAll(".item-plus").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-id");
+            const step = Number(btn.getAttribute("data-step")) || 1;
+            const item = inventory.find(function (x) { return x.id === id; });
+            if (!item) return;
+            const next = SVC.roundQty((Number(cartQty[id]) || 0) + step);
+            if (next <= Number(item.qty)) {
+              cartQty[id] = next;
+              autoSyncRetailDefaultCash();
+              renderRetailPicker();
+              recalcDisplays();
+            }
+          });
+        });
+
+        listEl.querySelectorAll(".item-minus").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-id");
+            const step = Number(btn.getAttribute("data-step")) || 1;
+            const next = SVC.roundQty((Number(cartQty[id]) || 0) - step);
+            if (next <= 0) delete cartQty[id];
+            else cartQty[id] = next;
+            autoSyncRetailDefaultCash();
+            renderRetailPicker();
+            recalcDisplays();
+          });
+        });
+      }
+
+      function autoSyncRetailDefaultCash() {
+        const amt = getRetailAmount();
+        const curCash = Number(document.getElementById("retail-cash").value) || 0;
+        const curMpesa = Number(document.getElementById("retail-mpesa").value) || 0;
+        if (curMpesa > 0 && curCash === 0) {
+          document.getElementById("retail-cash").value = "0";
+          document.getElementById("retail-mpesa").value = String(amt);
+        } else {
+          document.getElementById("retail-cash").value = String(amt);
+          document.getElementById("retail-mpesa").value = "0";
+        }
+      }
+
+      document.getElementById("retail-all-cash").addEventListener("click", function () {
+        document.getElementById("retail-cash").value = String(getRetailAmount());
+        document.getElementById("retail-mpesa").value = "0";
+        recalcDisplays();
+      });
+
+      document.getElementById("retail-all-mpesa").addEventListener("click", function () {
+        document.getElementById("retail-cash").value = "0";
+        document.getElementById("retail-mpesa").value = String(getRetailAmount());
+        recalcDisplays();
+      });
+
+      // Barbershop steppers
+      function setBarberCount(val) {
+        barberCount = Math.max(0, Math.round(val));
+        document.getElementById("barber-count-val").textContent = String(barberCount);
+        recalcDisplays();
+      }
+      document.getElementById("barber-plus").addEventListener("click", function () { setBarberCount(barberCount + 1); });
+      document.getElementById("barber-minus").addEventListener("click", function () { setBarberCount(barberCount - 1); });
+      document.querySelectorAll(".barber-add-chip").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setBarberCount(barberCount + Number(btn.getAttribute("data-add")));
+        });
+      });
+      document.getElementById("barber-calc-cash").addEventListener("click", function () {
+        document.getElementById("barber-cash").value = String(barberCount * barberRate);
+        document.getElementById("barber-mpesa").value = "0";
+        recalcDisplays();
+      });
+      document.getElementById("barber-calc-mpesa").addEventListener("click", function () {
+        document.getElementById("barber-cash").value = "0";
+        document.getElementById("barber-mpesa").value = String(barberCount * barberRate);
+        recalcDisplays();
+      });
+
+      // Charging steppers
+      function setChargingCount(val) {
+        chargingCount = Math.max(0, Math.round(val));
+        document.getElementById("charging-count-val").textContent = String(chargingCount);
+        recalcDisplays();
+      }
+      document.getElementById("charging-plus").addEventListener("click", function () { setChargingCount(chargingCount + 1); });
+      document.getElementById("charging-minus").addEventListener("click", function () { setChargingCount(chargingCount - 1); });
+      document.querySelectorAll(".charging-add-chip").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setChargingCount(chargingCount + Number(btn.getAttribute("data-add")));
+        });
+      });
+      document.getElementById("charging-calc-cash").addEventListener("click", function () {
+        document.getElementById("charging-cash").value = String(chargingCount * chargingRate);
+        document.getElementById("charging-mpesa").value = "0";
+        recalcDisplays();
+      });
+      document.getElementById("charging-calc-mpesa").addEventListener("click", function () {
+        document.getElementById("charging-cash").value = "0";
+        document.getElementById("charging-mpesa").value = String(chargingCount * chargingRate);
+        recalcDisplays();
+      });
+
+      ["retail-cash", "retail-mpesa", "barber-cash", "barber-mpesa", "charging-cash", "charging-mpesa"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", recalcDisplays);
+      });
+
+      document.querySelectorAll(".tab-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          activeSection = btn.getAttribute("data-section");
+          renderRetailPicker();
+        });
+      });
+
+      document.getElementById("retail-search").addEventListener("input", renderRetailPicker);
+
+      function renderLockedView(report) {
+        const t = report.totals || SVC.computeReportTotals(report);
+        const hasOverride = report.adminOverride && report.adminOverride.overridden;
+        const rows = (report.retailItems || []).length
+          ? (report.retailItems || []).map(function (it) {
+              return `
+                <tr>
+                  <td>${SVC.escapeHtml(it.name)}<div class="text-xs text-muted">${SVC.escapeHtml(it.sectionLabel || "")}</div></td>
+                  <td class="font-mono">${it.qty} ${SVC.escapeHtml(it.unit || "pcs")}</td>
+                  <td class="font-mono">${SVC.formatKes(it.sellingPrice)}</td>
+                  <td class="font-mono text-emerald">${SVC.formatKes(it.lineTotal)}</td>
+                </tr>
+              `;
+            }).join("")
+          : `<tr><td colspan="4" class="text-muted">No retail items recorded for this date.</td></tr>`;
+
+        document.getElementById("locked-view").innerHTML = `
+          ${hasOverride ? `
+            <div class="banner banner-gold mb-4">
+              <div>
+                <strong>Updated by Owner Admin</strong>
+                <div class="text-xs mt-1">
+                  Updated at ${SVC.escapeHtml((report.adminOverride.overriddenAtIso || "").slice(0, 16).replace("T", " "))}
+                  &bull; Reason: ${SVC.escapeHtml(report.adminOverride.reason || "Admin adjustment")}
+                </div>
+              </div>
+            </div>
+          ` : ""}
+
+          <div class="grid grid-4 mb-4">
+            <div class="kpi-card">
+              <div class="kpi-label">Retail Sales</div>
+              <div class="kpi-value text-gold">${SVC.formatKes(t.retailAmount)}</div>
+              <div class="kpi-meta">${t.retailUnits} units sold</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Barbershop</div>
+              <div class="kpi-value text-emerald">${SVC.formatKes(t.barbershopAmount)}</div>
+              <div class="kpi-meta">${t.barbershopCount} customers</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Phone Charging</div>
+              <div class="kpi-value">${SVC.formatKes(t.phoneChargingAmount)}</div>
+              <div class="kpi-meta">${t.phoneChargingCount} phones</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Day Grand Total</div>
+              <div class="kpi-value text-emerald">${SVC.formatKes(t.grandTotal)}</div>
+              <div class="kpi-meta">Cash ${SVC.formatKes(t.totalCash)} • M-Pesa ${SVC.formatKes(t.totalMpesa)}</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Itemized Retail Sales (Read-Only)</h2>
+                <p class="card-subtitle">Locked after submission — only Owner Admin can edit or override</p>
+              </div>
+              <span class="badge badge-emerald">Submitted &amp; Locked</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Qty</th>
+                    <th>Unit Price</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+            ${report.notes ? `<p class="text-sm text-muted mt-3"><strong>Manager Notes:</strong> ${SVC.escapeHtml(report.notes)}</p>` : ""}
+          </div>
+        `;
+      }
+
+      function resetOpenForm() {
+        cartQty = {};
+        setBarberCount(0);
+        setChargingCount(0);
+        document.getElementById("retail-cash").value = "0";
+        document.getElementById("retail-mpesa").value = "0";
+        document.getElementById("barber-cash").value = "0";
+        document.getElementById("barber-mpesa").value = "0";
+        document.getElementById("charging-cash").value = "0";
+        document.getElementById("charging-mpesa").value = "0";
+        document.getElementById("report-notes").value = "";
+        renderRetailPicker();
+        recalcDisplays();
+      }
+
+      async function loadDateState() {
+        const dateKey = dateInput.value;
+        const banner = document.getElementById("date-status-banner");
+        const lockedEl = document.getElementById("locked-view");
+        const openEl = document.getElementById("open-form-view");
+
+        const existing = await SVC.getDailyReport(CFG.activeBranchId, dateKey);
+        if (existing) {
+          banner.innerHTML = `
+            <div class="banner banner-emerald" style="margin-bottom:0;">
+              <div>
+                <strong>${SVC.escapeHtml(dateKey)} is Submitted &amp; Locked</strong>
+                <div class="text-xs mt-1">Read-only view below. Edits or overrides are restricted to Owner Admin.</div>
+              </div>
+              <span class="badge badge-emerald">Locked</span>
+            </div>
+          `;
+          openEl.classList.add("hidden");
+          lockedEl.classList.remove("hidden");
+          renderLockedView(existing);
+        } else {
+          banner.innerHTML = `
+            <div class="banner banner-gold" style="margin-bottom:0;">
+              <div>
+                <strong>${SVC.escapeHtml(dateKey)} — Open for Recording</strong>
+                <div class="text-xs mt-1">Record retail sales, barbershop &amp; phone charging below, then tap Submit &amp; Lock.</div>
+              </div>
+              <span class="badge badge-gold">Open</span>
+            </div>
+          `;
+          lockedEl.classList.add("hidden");
+          openEl.classList.remove("hidden");
+          resetOpenForm();
+        }
+      }
+
+      document.getElementById("submit-report-btn").addEventListener("click", async function () {
+        const dateKey = dateInput.value;
+        const retailItems = [];
+        inventory.forEach(function (it) {
+          const q = Number(cartQty[it.id]) || 0;
+          if (q > 0) {
+            retailItems.push({
+              itemId: it.id,
+              name: it.name,
+              section: it.section,
+              sectionLabel: it.sectionLabel,
+              unit: it.unit,
+              qty: q,
+              sellingPrice: Number(it.sellingPrice) || 0
+            });
+          }
+        });
+
+        const retailCash = Number(document.getElementById("retail-cash").value) || 0;
+        const retailMpesa = Number(document.getElementById("retail-mpesa").value) || 0;
+        const retailAmt = getRetailAmount();
+        if (retailAmt > 0 && Math.abs(retailCash + retailMpesa - retailAmt) > 1) {
+          UI.showToast(
+            "Retail Cash + M-Pesa (" + SVC.formatKes(retailCash + retailMpesa) +
+            ") must match Retail Subtotal (" + SVC.formatKes(retailAmt) + ").",
+            "error"
+          );
+          return;
+        }
+
+        const payload = {
+          date: dateKey,
+          retailItems: retailItems,
+          retailCash: retailCash,
+          retailMpesa: retailMpesa,
+          barbershop: {
+            count: barberCount,
+            cashAmount: Number(document.getElementById("barber-cash").value) || 0,
+            mpesaAmount: Number(document.getElementById("barber-mpesa").value) || 0
+          },
+          phoneCharging: {
+            count: chargingCount,
+            cashAmount: Number(document.getElementById("charging-cash").value) || 0,
+            mpesaAmount: Number(document.getElementById("charging-mpesa").value) || 0
+          },
+          notes: document.getElementById("report-notes").value
+        };
+
+        const totals = SVC.computeReportTotals(payload);
+        if (
+          totals.grandTotal === 0 &&
+          totals.retailUnits === 0 &&
+          totals.barbershopCount === 0 &&
+          totals.phoneChargingCount === 0
+        ) {
+          const proceedEmpty = window.confirm(
+            "No sales or services recorded for " + dateKey + ". Submit and lock a zero-activity report?"
+          );
+          if (!proceedEmpty) return;
+        } else {
+          const ok = window.confirm(
+            "Submit and LOCK daily report for " + dateKey + " (" + SVC.formatKes(totals.grandTotal) + ")?\n\n" +
+            "Once locked, you cannot edit or delete this report."
+          );
+          if (!ok) return;
+        }
+
+        const btn = document.getElementById("submit-report-btn");
+        btn.disabled = true;
+        btn.textContent = "Submitting & Locking...";
+        try {
+          await SVC.submitDailyReport(CFG.activeBranchId, user, payload);
+          inventory = await SVC.getInventory(CFG.activeBranchId);
+          UI.showToast("Daily report for " + dateKey + " submitted and locked!", "success");
+          await loadDateState();
+        } catch (err) {
+          UI.showToast(err.message || "Failed to submit daily report.", "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Submit Daily Report & Lock";
+        }
+      });
+
+      await loadDateState();
+    })();
+  </script>
+</body>
+</html>

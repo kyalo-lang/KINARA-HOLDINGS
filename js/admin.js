@@ -1,0 +1,753 @@
+/* ==========================================================================
+   KNR Group — Owner Admin Dashboard Logic
+   ========================================================================== */
+
+(async function () {
+  "use strict";
+
+  const CFG = window.KNR_CONFIG;
+  const SVC = window.KNR_SERVICE;
+  const UI = window.KNR_UI;
+
+  const ctx = await UI.requireAuth({ requiredRole: "admin", activePage: "admin" });
+  if (!ctx) return;
+
+  const adminUser = ctx.user;
+  let activeBranchId = CFG.activeBranchId;
+  let activeBranch = null;
+  let branchesList = [];
+  let inventory = [];
+  let costsMap = {};
+  let allReports = [];
+  let activeStockSection = "moto_hardware";
+
+  // Init filter defaults
+  const today = SVC.getTodayDateKey();
+  document.getElementById("filter-day").value = today;
+  document.getElementById("filter-month").value = today.slice(0, 7);
+  document.getElementById("filter-year").value = today.slice(0, 4);
+
+  async function loadBranchData() {
+    branchesList = await SVC.getAllRegisteredBranches();
+    const switcher = document.getElementById("branch-switcher");
+    switcher.innerHTML = branchesList.map(function (b) {
+      return `<option value="${SVC.escapeHtml(b.branchId)}" ${b.branchId === activeBranchId ? "selected" : ""}>${SVC.escapeHtml(b.branchName)}</option>`;
+    }).join("");
+
+    activeBranch = await SVC.getBranch(activeBranchId);
+    inventory = await SVC.getInventory(activeBranchId);
+    costsMap = await SVC.getAdminInventoryCosts(activeBranchId);
+    allReports = await SVC.listDailyReports(activeBranchId);
+
+    const mgrLine = (activeBranch.managerName || "Manager") +
+      (activeBranch.managerPhone ? " (" + activeBranch.managerPhone + ")" : "");
+    document.getElementById("admin-branch-manager").textContent = mgrLine;
+    document.getElementById("print-branch-meta").textContent =
+      "Branch: " + (activeBranch.branchName || activeBranchId) + " • Manager: " + mgrLine;
+
+    // Kill-switch UI
+    const ksToggle = document.getElementById("kill-switch-toggle");
+    ksToggle.checked = Boolean(activeBranch.killSwitch);
+    updateKillSwitchLabel(Boolean(activeBranch.killSwitch));
+
+    // Rates
+    const rates = activeBranch.defaultRates || { barbershopRateKes: 100, phoneChargingRateKes: 20 };
+    document.getElementById("rate-barbershop").value = rates.barbershopRateKes;
+    document.getElementById("rate-charging").value = rates.phoneChargingRateKes;
+
+    renderReportsSection();
+    renderStockTable();
+  }
+
+  function updateKillSwitchLabel(locked) {
+    const lbl = document.getElementById("kill-switch-status");
+    if (locked) {
+      lbl.textContent = "PAUSED — Manager Access Locked";
+      lbl.className = "text-xs text-danger font-semibold";
+    } else {
+      lbl.textContent = "Branch Active (Normal Access)";
+      lbl.className = "text-xs text-emerald";
+    }
+  }
+
+  document.getElementById("branch-switcher").addEventListener("change", async function (e) {
+    activeBranchId = e.target.value;
+    await loadBranchData();
+  });
+
+  document.getElementById("kill-switch-toggle").addEventListener("change", async function (e) {
+    const locked = e.target.checked;
+    try {
+      await SVC.setBranchKillSwitch(activeBranchId, locked);
+      updateKillSwitchLabel(locked);
+      UI.showToast(
+        locked
+          ? "Master Kill-Switch ENABLED: " + activeBranch.branchName + " locked."
+          : "Master Kill-Switch DISABLED: " + activeBranch.branchName + " active.",
+        locked ? "error" : "success"
+      );
+    } catch (err) {
+      e.target.checked = !locked;
+      UI.showToast(err.message || "Failed to toggle Kill-Switch.", "error");
+    }
+  });
+
+  // Top Admin Tabs
+  document.querySelectorAll("[data-admin-tab]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll("[data-admin-tab]").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      const target = btn.getAttribute("data-admin-tab");
+      ["reports", "stock", "settings"].forEach(function (t) {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== target);
+      });
+    });
+  });
+
+  // ---------- Reports Filtering, Margin, Override & Export ----------
+  function getFilteredReports() {
+    const mode = document.getElementById("filter-mode").value;
+    if (mode === "day") {
+      const d = document.getElementById("filter-day").value;
+      return {
+        label: "Daily Report (" + d + ")",
+        rows: allReports.filter(function (r) { return r.date === d; })
+      };
+    }
+    if (mode === "month") {
+      const m = document.getElementById("filter-month").value;
+      return {
+        label: "Monthly Report (" + m + ")",
+        rows: allReports.filter(function (r) { return String(r.date || "").startsWith(m); })
+      };
+    }
+    if (mode === "year") {
+      const y = document.getElementById("filter-year").value;
+      return {
+        label: "Annual Report (" + y + ")",
+        rows: allReports.filter(function (r) { return String(r.date || "").startsWith(y); })
+      };
+    }
+    return { label: "All Recorded Dates", rows: allReports.slice() };
+  }
+
+  function renderReportsSection() {
+    const res = getFilteredReports();
+    const rows = res.rows;
+
+    document.getElementById("print-period-label").textContent = res.label;
+    document.getElementById("print-generated-at").textContent = "Generated: " + new Date().toLocaleString();
+
+    let totalRev = 0, totalCash = 0, totalMpesa = 0;
+    let retailAmt = 0, retailUnits = 0, retailCost = 0;
+    let barberAmt = 0, barberCount = 0;
+    let chargingAmt = 0, chargingCount = 0;
+
+    rows.forEach(function (r) {
+      const t = r.totals || SVC.computeReportTotals(r);
+      totalRev += Number(t.grandTotal) || 0;
+      totalCash += Number(t.totalCash) || 0;
+      totalMpesa += Number(t.totalMpesa) || 0;
+      retailAmt += Number(t.retailAmount) || 0;
+      retailUnits += Number(t.retailUnits) || 0;
+      barberAmt += Number(t.barbershopAmount) || 0;
+      barberCount += Number(t.barbershopCount) || 0;
+      chargingAmt += Number(t.phoneChargingAmount) || 0;
+      chargingCount += Number(t.phoneChargingCount) || 0;
+
+      (r.retailItems || []).forEach(function (it) {
+        const c = costsMap[it.itemId];
+        if (c && c.buyingPrice) {
+          retailCost += (Number(it.qty) || 0) * (Number(c.buyingPrice) || 0);
+        }
+      });
+    });
+
+    document.getElementById("rep-kpi-total").textContent = SVC.formatKes(totalRev);
+    document.getElementById("rep-kpi-split").textContent =
+      "Cash " + SVC.formatKes(totalCash) + " • M-Pesa " + SVC.formatKes(totalMpesa);
+
+    document.getElementById("rep-kpi-retail").textContent = SVC.formatKes(retailAmt);
+    document.getElementById("rep-kpi-retail-qty").textContent =
+      SVC.roundQty(retailUnits) + " units across " + rows.length + " reports";
+
+    document.getElementById("rep-kpi-barber").textContent = SVC.formatKes(barberAmt);
+    document.getElementById("rep-kpi-barber-qty").textContent = barberCount + " customers served";
+
+    document.getElementById("rep-kpi-charging").textContent = SVC.formatKes(chargingAmt);
+    document.getElementById("rep-kpi-charging-qty").textContent = chargingCount + " phones charged";
+
+    document.getElementById("rep-retail-margin").textContent = SVC.formatKes(SVC.roundMoney(retailAmt - retailCost));
+
+    const tbody = document.getElementById("admin-reports-tbody");
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="text-muted">No daily reports found for ${SVC.escapeHtml(res.label)}.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map(function (r) {
+      const t = r.totals || SVC.computeReportTotals(r);
+      const isOverridden = r.adminOverride && r.adminOverride.overridden;
+      return `
+        <tr>
+          <td class="font-mono font-semibold">${SVC.escapeHtml(r.date)}</td>
+          <td>
+            <span class="badge badge-emerald">Locked</span>
+            ${isOverridden ? `<span class="badge badge-gold">Admin Override</span>` : ""}
+          </td>
+          <td class="font-mono">${t.retailUnits} units / ${SVC.formatKes(t.retailAmount)}</td>
+          <td class="font-mono">${t.barbershopCount} / ${SVC.formatKes(t.barbershopAmount)}</td>
+          <td class="font-mono">${t.phoneChargingCount} / ${SVC.formatKes(t.phoneChargingAmount)}</td>
+          <td class="font-mono text-xs">${SVC.formatKes(t.totalCash)} / ${SVC.formatKes(t.totalMpesa)}</td>
+          <td class="font-mono font-bold text-emerald">${SVC.formatKes(t.grandTotal)}</td>
+          <td class="no-print">
+            <button type="button" class="btn btn-gold btn-sm override-btn" data-date="${SVC.escapeHtml(r.date)}">
+              Edit / Override
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    tbody.querySelectorAll(".override-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const d = btn.getAttribute("data-date");
+        const rep = allReports.find(function (x) { return x.date === d; });
+        if (rep) openOverrideModal(rep);
+      });
+    });
+  }
+
+  document.getElementById("filter-mode").addEventListener("change", function (e) {
+    const mode = e.target.value;
+    document.getElementById("filter-day-wrap").classList.toggle("hidden", mode !== "day");
+    document.getElementById("filter-month-wrap").classList.toggle("hidden", mode !== "month");
+    document.getElementById("filter-year-wrap").classList.toggle("hidden", mode !== "year");
+    renderReportsSection();
+  });
+  ["filter-day", "filter-month", "filter-year"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", renderReportsSection);
+  });
+
+  // ---------- Override Modal ----------
+  function openOverrideModal(report) {
+    document.getElementById("override-title").textContent = "Edit / Override Report — " + report.date;
+    const barber = report.barbershop || {};
+    const charging = report.phoneCharging || {};
+    const draft = {
+      retailItems: (report.retailItems || []).map(function (it) { return Object.assign({}, it); }),
+      retailCash: Number(report.retailCash) || 0,
+      retailMpesa: Number(report.retailMpesa) || 0,
+      barberCount: Number(barber.count) || 0,
+      barberCash: Number(barber.cashAmount) || 0,
+      barberMpesa: Number(barber.mpesaAmount) || 0,
+      chargingCount: Number(charging.count) || 0,
+      chargingCash: Number(charging.cashAmount) || 0,
+      chargingMpesa: Number(charging.mpesaAmount) || 0,
+      reason: (report.adminOverride && report.adminOverride.reason) || "",
+      notes: report.notes || ""
+    };
+
+    const itemOptions = inventory.map(function (it) {
+      return `<option value="${SVC.escapeHtml(it.id)}">${SVC.escapeHtml(it.name)} (Stock: ${it.qty}, ${SVC.formatKes(it.sellingPrice)})</option>`;
+    }).join("");
+
+    document.getElementById("override-body").innerHTML = `
+      <div class="table-wrap mb-3">
+        <table>
+          <thead>
+            <tr><th>Item</th><th>Qty Sold</th><th>Unit Price</th><th>Line Total</th><th></th></tr>
+          </thead>
+          <tbody id="ov-retail-tbody"></tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+        <select id="ov-add-select" class="select input-sm" style="flex:1;min-width:220px;">${itemOptions}</select>
+        <button type="button" id="ov-add-btn" class="btn btn-secondary btn-sm">+ Add Item to Report</button>
+      </div>
+
+      <div class="grid grid-2 mb-3">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Retail Cash (KES)</label>
+          <input type="number" id="ov-retail-cash" class="input input-sm font-mono" value="${draft.retailCash}" min="0" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Retail M-Pesa (KES)</label>
+          <input type="number" id="ov-retail-mpesa" class="input input-sm font-mono" value="${draft.retailMpesa}" min="0" />
+        </div>
+      </div>
+
+      <div class="grid grid-3 mb-3">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Barbershop Customers</label>
+          <input type="number" id="ov-barber-count" class="input input-sm font-mono" value="${draft.barberCount}" min="0" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Barbershop Cash (KES)</label>
+          <input type="number" id="ov-barber-cash" class="input input-sm font-mono" value="${draft.barberCash}" min="0" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Barbershop M-Pesa (KES)</label>
+          <input type="number" id="ov-barber-mpesa" class="input input-sm font-mono" value="${draft.barberMpesa}" min="0" />
+        </div>
+      </div>
+
+      <div class="grid grid-3 mb-3">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Phones Charged</label>
+          <input type="number" id="ov-charging-count" class="input input-sm font-mono" value="${draft.chargingCount}" min="0" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Charging Cash (KES)</label>
+          <input type="number" id="ov-charging-cash" class="input input-sm font-mono" value="${draft.chargingCash}" min="0" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Charging M-Pesa (KES)</label>
+          <input type="number" id="ov-charging-mpesa" class="input input-sm font-mono" value="${draft.chargingMpesa}" min="0" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Admin Override Reason</label>
+        <input type="text" id="ov-reason" class="input input-sm" placeholder="e.g. Corrected M-Pesa amount / item quantity" value="${SVC.escapeHtml(draft.reason)}" required />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Notes</label>
+        <textarea id="ov-notes" class="textarea">${SVC.escapeHtml(draft.notes)}</textarea>
+      </div>
+
+      <button type="button" id="ov-save-btn" class="btn btn-gold btn-block">Save Admin Override &amp; Adjust Stock</button>
+    `;
+
+    function renderOverrideRetailRows() {
+      const tbody = document.getElementById("ov-retail-tbody");
+      tbody.innerHTML = draft.retailItems.map(function (it, idx) {
+        return `
+          <tr>
+            <td>${SVC.escapeHtml(it.name)}</td>
+            <td><input type="number" class="input input-sm font-mono ov-qty" data-idx="${idx}" step="0.5" min="0" value="${it.qty}" style="width:90px;" /></td>
+            <td><input type="number" class="input input-sm font-mono ov-price" data-idx="${idx}" step="1" min="0" value="${it.sellingPrice}" style="width:100px;" /></td>
+            <td class="font-mono ov-line-total">${SVC.formatKes((Number(it.qty) || 0) * (Number(it.sellingPrice) || 0))}</td>
+            <td><button type="button" class="btn btn-danger btn-sm ov-remove" data-idx="${idx}">Remove</button></td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="5" class="text-muted">No retail items.</td></tr>`;
+
+      tbody.querySelectorAll(".ov-qty").forEach(function (inp) {
+        inp.addEventListener("change", function () {
+          const i = Number(inp.getAttribute("data-idx"));
+          draft.retailItems[i].qty = Number(inp.value) || 0;
+          renderOverrideRetailRows();
+        });
+      });
+      tbody.querySelectorAll(".ov-price").forEach(function (inp) {
+        inp.addEventListener("change", function () {
+          const i = Number(inp.getAttribute("data-idx"));
+          draft.retailItems[i].sellingPrice = Number(inp.value) || 0;
+          renderOverrideRetailRows();
+        });
+      });
+      tbody.querySelectorAll(".ov-remove").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const i = Number(btn.getAttribute("data-idx"));
+          draft.retailItems.splice(i, 1);
+          renderOverrideRetailRows();
+        });
+      });
+    }
+
+    document.getElementById("ov-add-btn").addEventListener("click", function () {
+      const id = document.getElementById("ov-add-select").value;
+      const found = inventory.find(function (x) { return x.id === id; });
+      if (!found) return;
+      const existing = draft.retailItems.find(function (x) { return x.itemId === id; });
+      if (existing) {
+        existing.qty = SVC.roundQty(Number(existing.qty) + 1);
+      } else {
+        draft.retailItems.push({
+          itemId: found.id,
+          name: found.name,
+          section: found.section,
+          sectionLabel: found.sectionLabel,
+          unit: found.unit,
+          qty: 1,
+          sellingPrice: Number(found.sellingPrice) || 0
+        });
+      }
+      renderOverrideRetailRows();
+    });
+
+    document.getElementById("ov-save-btn").addEventListener("click", async function () {
+      const reason = document.getElementById("ov-reason").value.trim() || "Owner Admin adjustment";
+      const updatedPayload = {
+        retailItems: draft.retailItems,
+        retailCash: Number(document.getElementById("ov-retail-cash").value) || 0,
+        retailMpesa: Number(document.getElementById("ov-retail-mpesa").value) || 0,
+        barbershop: {
+          count: Number(document.getElementById("ov-barber-count").value) || 0,
+          cashAmount: Number(document.getElementById("ov-barber-cash").value) || 0,
+          mpesaAmount: Number(document.getElementById("ov-barber-mpesa").value) || 0
+        },
+        phoneCharging: {
+          count: Number(document.getElementById("ov-charging-count").value) || 0,
+          cashAmount: Number(document.getElementById("ov-charging-cash").value) || 0,
+          mpesaAmount: Number(document.getElementById("ov-charging-mpesa").value) || 0
+        },
+        notes: document.getElementById("ov-notes").value
+      };
+
+      try {
+        await SVC.adminOverrideReport(activeBranchId, report.date, updatedPayload, adminUser, reason);
+        document.getElementById("override-modal").classList.add("hidden");
+        UI.showToast("Report " + report.date + " overridden & stock adjusted!", "success");
+        await loadBranchData();
+      } catch (err) {
+        UI.showToast(err.message || "Override failed.", "error");
+      }
+    });
+
+    renderOverrideRetailRows();
+    document.getElementById("override-modal").classList.remove("hidden");
+  }
+
+  document.getElementById("close-override-btn").addEventListener("click", function () {
+    document.getElementById("override-modal").classList.add("hidden");
+  });
+
+  // ---------- CSV & Print/PDF Export ----------
+  document.getElementById("export-csv-btn").addEventListener("click", function () {
+    const res = getFilteredReports();
+    const mgr = (activeBranch && activeBranch.managerName) || "Denis Mutinda";
+    const phone = (activeBranch && activeBranch.managerPhone) || "+254740718433";
+
+    function csvCell(v) {
+      const s = String(v === null || v === undefined ? "" : v);
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+
+    const lines = [
+      ["Company", CFG.brandFullName],
+      ["Official Logo URL", CFG.logoUrl],
+      ["Branch", (activeBranch && activeBranch.branchName) || activeBranchId],
+      ["Manager", mgr + " (" + phone + ")"],
+      ["Report Period", res.label],
+      ["Exported At", new Date().toISOString()],
+      [],
+      [
+        "Date",
+        "Status",
+        "Admin Override",
+        "Retail Units",
+        "Retail Amount (KES)",
+        "Barbershop Customers",
+        "Barbershop Amount (KES)",
+        "Phones Charged",
+        "Phone Charging Amount (KES)",
+        "Cash Total (KES)",
+        "M-Pesa Total (KES)",
+        "Grand Total (KES)",
+        "Retail Items Sold"
+      ]
+    ];
+
+    res.rows.forEach(function (r) {
+      const t = r.totals || SVC.computeReportTotals(r);
+      const itemsText = (r.retailItems || []).map(function (it) {
+        return `${it.name} x${it.qty} @${it.sellingPrice}`;
+      }).join("; ");
+      lines.push([
+        r.date,
+        r.status,
+        (r.adminOverride && r.adminOverride.overridden) ? ("Yes (" + (r.adminOverride.reason || "") + ")") : "No",
+        t.retailUnits,
+        t.retailAmount,
+        t.barbershopCount,
+        t.barbershopAmount,
+        t.phoneChargingCount,
+        t.phoneChargingAmount,
+        t.totalCash,
+        t.totalMpesa,
+        t.grandTotal,
+        itemsText
+      ]);
+    });
+
+    const csvString = "\uFEFF" + lines.map(function (row) {
+      return row.map(csvCell).join(",");
+    }).join("\r\n");
+
+    const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `KNR_${activeBranchId}_${res.label.replace(/[^a-z0-9]+/gi, "_")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    UI.showToast("Branded CSV report exported.", "success");
+  });
+
+  document.getElementById("print-pdf-btn").addEventListener("click", function () {
+    window.print();
+  });
+
+  // ---------- Stock & Pricing Control ----------
+  const dirtyStockIds = new Set();
+
+  function renderStockTable() {
+    const q = (document.getElementById("admin-stock-search").value || "").trim().toLowerCase();
+    const onlyUnpriced = document.getElementById("only-missing-price").checked;
+
+    const filtered = inventory.filter(function (it) {
+      if (it.section !== activeStockSection) return false;
+      if (onlyUnpriced && Number(it.sellingPrice) > 0) return false;
+      if (!q) return true;
+      const c = costsMap[it.id] || {};
+      return (
+        String(it.name || "").toLowerCase().includes(q) ||
+        String(it.category || "").toLowerCase().includes(q) ||
+        String(c.supplier || "").toLowerCase().includes(q)
+      );
+    });
+
+    const tbody = document.getElementById("admin-stock-tbody");
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="text-muted">No matching items in this section.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(function (it) {
+      const cost = costsMap[it.id] || {};
+      const buy = Number(cost.buyingPrice) || 0;
+      const sell = Number(it.sellingPrice) || 0;
+      const margin = sell > 0 && buy > 0 ? SVC.roundMoney(sell - buy) : null;
+      const marginPct = margin !== null && buy > 0 ? Math.round((margin / buy) * 100) : null;
+
+      return `
+        <tr data-item-id="${SVC.escapeHtml(it.id)}">
+          <td class="font-mono text-xs">${it.itemNo || "-"}</td>
+          <td>
+            <div class="font-semibold">${SVC.escapeHtml(it.name)}</div>
+            <div class="text-xs text-muted">${SVC.escapeHtml(it.category || "")}${cost.supplier ? " • " + SVC.escapeHtml(cost.supplier) : ""}</div>
+          </td>
+          <td class="text-xs">${SVC.escapeHtml(it.unit || "pcs")}</td>
+          <td class="font-mono">${buy > 0 ? SVC.formatKes(buy) : "-"}</td>
+          <td>
+            <input
+              type="number"
+              class="input input-sm font-mono admin-sell-input"
+              data-id="${SVC.escapeHtml(it.id)}"
+              min="0"
+              step="1"
+              value="${sell}"
+              style="width:110px;"
+            />
+          </td>
+          <td class="font-mono text-xs ${margin !== null && margin >= 0 ? "text-emerald" : "text-muted"}">
+            ${margin !== null ? SVC.formatKes(margin) + " (" + marginPct + "%)" : "Pending"}
+          </td>
+          <td>
+            <input
+              type="number"
+              class="input input-sm font-mono admin-qty-input"
+              data-id="${SVC.escapeHtml(it.id)}"
+              min="0"
+              step="0.5"
+              value="${it.qty}"
+              style="width:90px;"
+            />
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    tbody.querySelectorAll(".admin-sell-input").forEach(function (inp) {
+      inp.addEventListener("input", function () {
+        const id = inp.getAttribute("data-id");
+        const item = inventory.find(function (x) { return x.id === id; });
+        if (item) {
+          item.sellingPrice = Number(inp.value) || 0;
+          dirtyStockIds.add(id);
+        }
+      });
+    });
+
+    tbody.querySelectorAll(".admin-qty-input").forEach(function (inp) {
+      inp.addEventListener("input", function () {
+        const id = inp.getAttribute("data-id");
+        const item = inventory.find(function (x) { return x.id === id; });
+        if (item) {
+          item.qty = Number(inp.value) || 0;
+          dirtyStockIds.add(id);
+        }
+      });
+    });
+  }
+
+  document.querySelectorAll("[data-stock-tab]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll("[data-stock-tab]").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      activeStockSection = btn.getAttribute("data-stock-tab");
+      renderStockTable();
+    });
+  });
+
+  document.getElementById("admin-stock-search").addEventListener("input", renderStockTable);
+  document.getElementById("only-missing-price").addEventListener("change", renderStockTable);
+
+  document.getElementById("apply-markup-btn").addEventListener("click", function () {
+    const pct = Number(document.getElementById("markup-pct-input").value) || 0;
+    let updated = 0;
+    inventory.forEach(function (it) {
+      if (it.section !== activeStockSection) return;
+      if ((Number(it.sellingPrice) || 0) > 0) return;
+      const cost = costsMap[it.id];
+      const buy = cost ? Number(cost.buyingPrice) || 0 : 0;
+      if (buy > 0) {
+        const raw = buy * (1 + pct / 100);
+        it.sellingPrice = Math.max(5, Math.ceil(raw / 5) * 5);
+        dirtyStockIds.add(it.id);
+        updated++;
+      }
+    });
+    renderStockTable();
+    UI.showToast(
+      updated
+        ? "Filled " + updated + " unpriced items (+ " + pct + "% markup). Click 'Save All Price & Qty Edits' to persist."
+        : "No unpriced items with buying cost in this section.",
+      "info"
+    );
+  });
+
+  document.getElementById("save-all-stock-btn").addEventListener("click", async function () {
+    const updates = [];
+    if (dirtyStockIds.size > 0) {
+      inventory.forEach(function (it) {
+        if (dirtyStockIds.has(it.id)) {
+          updates.push({ id: it.id, sellingPrice: Number(it.sellingPrice) || 0, qty: Number(it.qty) || 0 });
+        }
+      });
+    } else {
+      const qtyInputs = {};
+      document.querySelectorAll(".admin-qty-input").forEach(function (inp) {
+        qtyInputs[inp.getAttribute("data-id")] = Number(inp.value) || 0;
+      });
+      document.querySelectorAll(".admin-sell-input").forEach(function (inp) {
+        const id = inp.getAttribute("data-id");
+        const sell = Number(inp.value) || 0;
+        const qty = qtyInputs[id] !== undefined ? qtyInputs[id] : 0;
+        updates.push({ id: id, sellingPrice: sell, qty: qty });
+      });
+    }
+
+    if (!updates.length) {
+      UI.showToast("No pending stock or price edits to save.", "info");
+      return;
+    }
+
+    try {
+      const count = await SVC.adminBatchUpdateInventory(activeBranchId, updates);
+      dirtyStockIds.clear();
+      inventory = await SVC.getInventory(activeBranchId);
+      renderStockTable();
+      UI.showToast("Saved Selling Prices & Stock Quantities for " + count + " items.", "success");
+    } catch (err) {
+      UI.showToast(err.message || "Failed to save stock updates.", "error");
+    }
+  });
+
+  // Add Item Modal
+  document.getElementById("open-add-item-btn").addEventListener("click", function () {
+    document.getElementById("add-item-modal").classList.remove("hidden");
+  });
+  document.getElementById("close-add-item-btn").addEventListener("click", function () {
+    document.getElementById("add-item-modal").classList.add("hidden");
+  });
+  document.getElementById("add-item-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    try {
+      await SVC.adminSaveInventoryItem(
+        activeBranchId,
+        {
+          section: document.getElementById("new-item-section").value,
+          name: document.getElementById("new-item-name").value,
+          category: document.getElementById("new-item-category").value,
+          unit: document.getElementById("new-item-unit").value,
+          qty: Number(document.getElementById("new-item-qty").value) || 0,
+          sellingPrice: Number(document.getElementById("new-item-sell").value) || 0,
+          itemNo: inventory.length + 1
+        },
+        {
+          buyingPrice: Number(document.getElementById("new-item-buy").value) || 0,
+          supplier: "Owner Added"
+        }
+      );
+      document.getElementById("add-item-modal").classList.add("hidden");
+      document.getElementById("add-item-form").reset();
+      UI.showToast("New stock item saved.", "success");
+      await loadBranchData();
+    } catch (err) {
+      UI.showToast(err.message || "Failed to add stock item.", "error");
+    }
+  });
+
+  // Add Branch Modal
+  document.getElementById("open-add-branch-btn").addEventListener("click", function () {
+    document.getElementById("add-branch-modal").classList.remove("hidden");
+  });
+  document.getElementById("close-add-branch-btn").addEventListener("click", function () {
+    document.getElementById("add-branch-modal").classList.add("hidden");
+  });
+  document.getElementById("add-branch-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    try {
+      const created = await SVC.registerBranch({
+        branchId: document.getElementById("new-branch-id").value,
+        branchName: document.getElementById("new-branch-name").value,
+        managerName: document.getElementById("new-branch-mgr").value,
+        managerPhone: document.getElementById("new-branch-phone").value
+      });
+      document.getElementById("add-branch-modal").classList.add("hidden");
+      document.getElementById("add-branch-form").reset();
+      activeBranchId = created.branchId;
+      UI.showToast("Branch " + created.branchName + " registered!", "success");
+      await loadBranchData();
+    } catch (err) {
+      UI.showToast(err.message || "Could not create branch.", "error");
+    }
+  });
+
+  // Service Rates & Seed Inventory
+  document.getElementById("save-rates-btn").addEventListener("click", async function () {
+    try {
+      await SVC.updateBranchRates(activeBranchId, {
+        barbershopRateKes: Number(document.getElementById("rate-barbershop").value) || 0,
+        phoneChargingRateKes: Number(document.getElementById("rate-charging").value) || 0
+      });
+      UI.showToast("Service rates updated.", "success");
+    } catch (err) {
+      UI.showToast(err.message || "Failed to update rates.", "error");
+    }
+  });
+
+  document.getElementById("seed-inventory-btn").addEventListener("click", async function () {
+    const ok = window.confirm(
+      "Seed / reset " + (activeBranch.branchName || activeBranchId) +
+      " inventory with the 90 workbook items (50 Moto & Hardware, 30 Mobile & Tech, 10 Lifestyle & Sundries)?"
+    );
+    if (!ok) return;
+    try {
+      const count = await SVC.adminSeedBranchInventory(activeBranchId);
+      UI.showToast("Seeded " + count + " inventory items successfully!", "success");
+      await loadBranchData();
+    } catch (err) {
+      UI.showToast(err.message || "Seed failed.", "error");
+    }
+  });
+
+  await loadBranchData();
+})();

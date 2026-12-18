@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F1115" />
+  <title>KNR Group (Kinara Group) — Sign In</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="no-bottom-nav">
+  <main class="login-shell">
+    <section class="login-card">
+      <img
+        id="login-logo"
+        src="https://res.cloudinary.com/duuqawuka/image/upload/f_auto/q_auto/KNR_Group_Corporate_Logo_z2qjpb.png"
+        alt="KNR Group Corporate Logo"
+        class="login-logo"
+      />
+      <div style="text-align:center;">
+        <span id="login-branch-badge" class="badge badge-gold">Branch: KNR Group 1</span>
+        <h1 class="text-xl font-bold mt-2">KNR Group Portal</h1>
+        <p class="text-sm text-muted mt-1">Kinara Group Hub Operations &amp; Owner Control</p>
+      </div>
+
+      <div id="setup-notice" class="banner banner-warning mt-4 hidden">
+        <div>
+          <strong>Preview Mode Active</strong>
+          <div class="text-xs mt-1">
+            Firebase keys in <code>js/config.js</code> are placeholders. You can sign in below with Email or use Quick Preview buttons to test Manager &amp; Owner Admin flows offline.
+          </div>
+        </div>
+      </div>
+
+      <div id="login-error" class="banner banner-danger mt-4 hidden"></div>
+
+      <form id="login-form" class="mt-4">
+        <div class="form-group">
+          <label for="email" class="form-label">Email Address</label>
+          <input
+            type="email"
+            id="email"
+            class="input"
+            placeholder="e.g. denis.mutinda@knrgroup.co.ke"
+            autocomplete="username"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="password" class="form-label">Password</label>
+          <input
+            type="password"
+            id="password"
+            class="input"
+            placeholder="Enter password"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+        <button type="submit" id="login-submit-btn" class="btn btn-gold btn-lg btn-block mt-2">
+          Sign In to Portal
+        </button>
+      </form>
+
+      <div id="preview-quick-login" class="hidden mt-4" style="border-top:1px solid var(--border-subtle);padding-top:16px;">
+        <p class="text-xs text-muted mb-2" style="text-align:center;">Quick Preview Access (No Firebase Needed Yet)</p>
+        <div class="grid grid-2">
+          <button type="button" id="demo-manager-btn" class="btn btn-secondary btn-sm">
+            Manager (Denis Mutinda)
+          </button>
+          <button type="button" id="demo-admin-btn" class="btn btn-emerald btn-sm">
+            Owner Admin
+          </button>
+        </div>
+      </div>
+
+      <p class="text-xs text-muted mt-4" style="text-align:center;">
+        KNR Group 1 Manager: <strong style="color:var(--text-primary);">Denis Mutinda</strong> &bull; +254740718433
+      </p>
+    </section>
+  </main>
+
+  <!-- Firebase Compat SDK (works both via file:// and static hosting) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script src="js/config.js"></script>
+  <script src="js/public-catalog-seed.js"></script>
+  <script src="js/data-service.js"></script>
+  <script src="js/auth-ui.js"></script>
+  <script>
+    (async function () {
+      const CFG = window.KNR_CONFIG;
+      const SVC = window.KNR_SERVICE;
+      const branchMeta = CFG.getBranchMeta(CFG.activeBranchId);
+
+      document.getElementById("login-logo").src = CFG.logoUrl;
+      document.getElementById("login-branch-badge").textContent = "Branch: " + branchMeta.branchName;
+
+      // Redirect immediately if already signed in
+      const existing = await SVC.getCurrentUser();
+      if (existing) {
+        window.location.href = existing.role === "admin" ? "admin.html" : "manager.html";
+        return;
+      }
+
+      if (!SVC.isLiveMode()) {
+        document.getElementById("setup-notice").classList.remove("hidden");
+        document.getElementById("preview-quick-login").classList.remove("hidden");
+      }
+
+      const errorBox = document.getElementById("login-error");
+      function showErr(msg) {
+        errorBox.textContent = msg;
+        errorBox.classList.remove("hidden");
+      }
+
+      function routeUser(user) {
+        window.location.href = user.role === "admin" ? "admin.html" : "manager.html";
+      }
+
+      document.getElementById("login-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        errorBox.classList.add("hidden");
+        const btn = document.getElementById("login-submit-btn");
+        btn.disabled = true;
+        btn.textContent = "Signing in...";
+        try {
+          const email = document.getElementById("email").value;
+          const password = document.getElementById("password").value;
+          const user = await SVC.login(email, password);
+          routeUser(user);
+        } catch (err) {
+          showErr(err.message || "Sign-in failed. Please verify your credentials.");
+          btn.disabled = false;
+          btn.textContent = "Sign In to Portal";
+        }
+      });
+
+      const demoMgr = document.getElementById("demo-manager-btn");
+      const demoAdm = document.getElementById("demo-admin-btn");
+      if (demoMgr) {
+        demoMgr.addEventListener("click", async function () {
+          const user = await SVC.loginDemoRole("manager");
+          routeUser(user);
+        });
+      }
+      if (demoAdm) {
+        demoAdm.addEventListener("click", async function () {
+          const user = await SVC.loginDemoRole("admin");
+          routeUser(user);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

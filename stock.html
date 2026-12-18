@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F1115" />
+  <title>Stock Catalog — KNR Group 1</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="has-bottom-nav">
+  <header id="knr-top-header" class="top-header"></header>
+
+  <main id="knr-main" class="container">
+    <div class="card-header">
+      <div>
+        <h1 class="text-xl font-bold">Branch Stock Catalog</h1>
+        <p class="card-subtitle">KNR Group 1 • Read-only stock levels &amp; Admin Selling Prices (KES)</p>
+      </div>
+      <a href="daily-report.html" class="btn btn-gold btn-sm">Record Daily Sales</a>
+    </div>
+
+    <div class="grid grid-3 mb-4">
+      <div class="kpi-card">
+        <div class="kpi-label">Moto &amp; Hardware Stock</div>
+        <div id="stat-mh" class="kpi-value text-gold">0</div>
+        <div class="kpi-meta" id="stat-mh-units">0 units available</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Mobile &amp; Tech Stock</div>
+        <div id="stat-mt" class="kpi-value text-emerald">0</div>
+        <div class="kpi-meta" id="stat-mt-units">0 units available</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Lifestyle &amp; Sundries Stock</div>
+        <div id="stat-ls" class="kpi-value">0</div>
+        <div class="kpi-meta" id="stat-ls-units">0 units available</div>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="tabs mb-3" role="tablist" aria-label="Stock Sections">
+        <button type="button" class="tab-btn active" data-section="moto_hardware">Moto &amp; Hardware Stock</button>
+        <button type="button" class="tab-btn" data-section="mobile_tech">Mobile &amp; Tech Stock</button>
+        <button type="button" class="tab-btn" data-section="lifestyle_sundries">Lifestyle &amp; Sundries Stock</button>
+      </div>
+
+      <div class="form-group mb-3">
+        <input
+          type="search"
+          id="stock-search"
+          class="input"
+          placeholder="Search item name or category..."
+          aria-label="Search stock items"
+        />
+      </div>
+
+      <div id="stock-list" class="item-list">
+        <div class="text-sm text-muted">Loading stock catalog...</div>
+      </div>
+    </section>
+  </main>
+
+  <nav id="knr-bottom-nav" class="bottom-nav" aria-label="Mobile Navigation"></nav>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script src="js/config.js"></script>
+  <script src="js/public-catalog-seed.js"></script>
+  <script src="js/data-service.js"></script>
+  <script src="js/auth-ui.js"></script>
+  <script>
+    (async function () {
+      const CFG = window.KNR_CONFIG;
+      const SVC = window.KNR_SERVICE;
+      const UI = window.KNR_UI;
+
+      const ctx = await UI.requireAuth({ requiredRole: "manager", activePage: "stock" });
+      if (!ctx || ctx.lockedByKillSwitch) return;
+
+      const inventory = await SVC.getInventory(CFG.activeBranchId);
+      let activeSection = "moto_hardware";
+
+      function updateSectionStats() {
+        const groups = { moto_hardware: [], mobile_tech: [], lifestyle_sundries: [] };
+        inventory.forEach(function (it) {
+          if (groups[it.section]) groups[it.section].push(it);
+        });
+        const map = [
+          ["moto_hardware", "stat-mh", "stat-mh-units"],
+          ["mobile_tech", "stat-mt", "stat-mt-units"],
+          ["lifestyle_sundries", "stat-ls", "stat-ls-units"]
+        ];
+        map.forEach(function (entry) {
+          const list = groups[entry[0]] || [];
+          const units = list.reduce(function (s, x) { return s + (Number(x.qty) || 0); }, 0);
+          document.getElementById(entry[1]).textContent = list.length + " items";
+          document.getElementById(entry[2]).textContent = SVC.roundQty(units) + " units in stock";
+        });
+      }
+
+      function renderList() {
+        const q = (document.getElementById("stock-search").value || "").trim().toLowerCase();
+        const filtered = inventory.filter(function (it) {
+          if (it.section !== activeSection) return false;
+          if (!q) return true;
+          return (
+            String(it.name || "").toLowerCase().includes(q) ||
+            String(it.category || "").toLowerCase().includes(q)
+          );
+        });
+
+        const container = document.getElementById("stock-list");
+        if (!filtered.length) {
+          container.innerHTML = `<div class="text-sm text-muted">No matching items in this section.</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map(function (it) {
+          const qty = Number(it.qty) || 0;
+          const sell = Number(it.sellingPrice) || 0;
+          const stockBadge = qty <= 0
+            ? `<span class="badge badge-danger">Out of Stock</span>`
+            : qty <= 2
+              ? `<span class="badge badge-warning">Low: ${qty} ${SVC.escapeHtml(it.unit || "pcs")}</span>`
+              : `<span class="badge badge-emerald">In Stock: ${qty} ${SVC.escapeHtml(it.unit || "pcs")}</span>`;
+
+          const priceHtml = sell > 0
+            ? `<span class="font-mono font-bold text-gold">${SVC.formatKes(sell)}</span>`
+            : `<span class="badge badge-muted">Price Pending (Admin)</span>`;
+
+          return `
+            <div class="item-card row-layout">
+              <div>
+                <div class="item-name">${SVC.escapeHtml(it.name)}</div>
+                <div class="item-meta mt-1">
+                  <span>#${it.itemNo || "-"}</span>
+                  <span>&bull;</span>
+                  <span>${SVC.escapeHtml(it.category || it.sectionLabel)}</span>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                ${stockBadge}
+                ${priceHtml}
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      document.querySelectorAll(".tab-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          activeSection = btn.getAttribute("data-section");
+          renderList();
+        });
+      });
+
+      document.getElementById("stock-search").addEventListener("input", renderList);
+
+      updateSectionStats();
+      renderList();
+    })();
+  </script>
+</body>
+</html>
