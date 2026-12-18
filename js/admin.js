@@ -62,6 +62,36 @@
   document.getElementById("filter-month").value = today.slice(0, 7);
   document.getElementById("filter-year").value = today.slice(0, 4);
 
+  function getIsoWeekString(dateStr) {
+    const parts = dateStr.split("-").map(Number);
+    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    return d.getUTCFullYear() + "-W" + String(weekNo).padStart(2, "0");
+  }
+
+  function getWeekRangeFromIso(weekStr) {
+    const m = /^(\d{4})-W(\d{2})$/.exec(weekStr || "");
+    if (!m) return null;
+    const year = Number(m[1]);
+    const week = Number(m[2]);
+    const simple = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
+    const dow = simple.getUTCDay() || 7;
+    const monday = new Date(simple);
+    monday.setUTCDate(simple.getUTCDate() - dow + 1);
+    const sunday = new Date(monday);
+    sunday.setUTCDate(monday.getUTCDate() + 6);
+    return {
+      start: monday.toISOString().slice(0, 10),
+      end: sunday.toISOString().slice(0, 10)
+    };
+  }
+
+  const weekInp = document.getElementById("filter-week");
+  if (weekInp) weekInp.value = getIsoWeekString(today);
+
   async function loadBranchData() {
     branchesList = await SVC.getAllRegisteredBranches();
     const switcher = document.getElementById("branch-switcher");
@@ -142,6 +172,17 @@
   // ---------- Reports Filtering, Margin, Override & Export ----------
   function getFilteredReports() {
     const mode = document.getElementById("filter-mode").value;
+    if (mode === "week") {
+      const w = document.getElementById("filter-week").value;
+      const range = getWeekRangeFromIso(w);
+      if (!range) return { label: "Weekly Report", rows: [] };
+      return {
+        label: "Weekly Report (" + range.start + " to " + range.end + ")",
+        rows: allReports.filter(function (r) {
+          return r.date >= range.start && r.date <= range.end;
+        })
+      };
+    }
     if (mode === "day") {
       const d = document.getElementById("filter-day").value;
       return {
@@ -164,6 +205,143 @@
       };
     }
     return { label: "All Recorded Dates", rows: allReports.slice() };
+  }
+
+  function renderCompanyCharts(rows, retailAmt, barberAmt, chargingAmt, periodLabel) {
+    const trendWrap = document.getElementById("trend-chart-wrap");
+    const mixWrap = document.getElementById("mix-chart-wrap");
+    const topWrap = document.getElementById("top-items-wrap");
+    if (!trendWrap || !mixWrap || !topWrap) return;
+
+    document.getElementById("trend-chart-subtitle").textContent = periodLabel;
+
+    // 1. Stacked Bar Chart by Date (chronological)
+    const sorted = rows.slice().sort(function (a, b) {
+      return String(a.date).localeCompare(String(b.date));
+    });
+
+    if (!sorted.length) {
+      trendWrap.innerHTML = `<div class="text-sm text-muted" style="padding:24px 0;text-align:center;">No report data in this period to graph yet.</div>`;
+    } else {
+      const maxVal = Math.max(
+        1,
+        ...sorted.map(function (r) {
+          const t = r.totals || SVC.computeReportTotals(r);
+          return Number(t.grandTotal) || 0;
+        })
+      );
+
+      const width = 560;
+      const height = 210;
+      const padL = 12, padR = 12, padT = 16, padB = 34;
+      const plotH = height - padT - padB;
+      const barSlot = (width - padL - padR) / sorted.length;
+      const barW = Math.min(38, Math.max(10, barSlot * 0.62));
+
+      const barsSvg = sorted.map(function (r, idx) {
+        const t = r.totals || SVC.computeReportTotals(r);
+        const rVal = Number(t.retailAmount) || 0;
+        const bVal = Number(t.barbershopAmount) || 0;
+        const cVal = Number(t.phoneChargingAmount) || 0;
+        const total = rVal + bVal + cVal;
+
+        const rH = (rVal / maxVal) * plotH;
+        const bH = (bVal / maxVal) * plotH;
+        const cH = (cVal / maxVal) * plotH;
+
+        const x = padL + idx * barSlot + (barSlot - barW) / 2;
+        const yRetail = padT + plotH - rH;
+        const yBarber = yRetail - bH;
+        const yCharge = yBarber - cH;
+        const label = String(r.date || "").slice(5); // MM-DD
+
+        return `
+          <g>
+            <title>${SVC.escapeHtml(r.date)}: ${SVC.formatKes(total)} (Retail ${SVC.formatKes(rVal)}, Kinyozi ${SVC.formatKes(bVal)}, Charging ${SVC.formatKes(cVal)})</title>
+            <rect x="${x.toFixed(1)}" y="${yRetail.toFixed(1)}" width="${barW.toFixed(1)}" height="${rH.toFixed(1)}" rx="2" fill="#D4AF37" />
+            <rect x="${x.toFixed(1)}" y="${yBarber.toFixed(1)}" width="${barW.toFixed(1)}" height="${bH.toFixed(1)}" rx="2" fill="#10B981" />
+            <rect x="${x.toFixed(1)}" y="${yCharge.toFixed(1)}" width="${barW.toFixed(1)}" height="${cH.toFixed(1)}" rx="2" fill="#38BDF8" />
+            ${sorted.length <= 16 || idx % 2 === 0 ? `<text x="${(x + barW / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" fill="#94A3B8" font-size="10" font-family="monospace">${SVC.escapeHtml(label)}</text>` : ""}
+          </g>
+        `;
+      }).join("");
+
+      trendWrap.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;" role="img" aria-label="Revenue Trend Bar Chart">
+          <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
+          ${barsSvg}
+        </svg>
+      `;
+    }
+
+    // 2. Revenue Mix Donut Chart
+    const totalMix = retailAmt + barberAmt + chargingAmt;
+    if (totalMix <= 0) {
+      mixWrap.innerHTML = `<div class="text-sm text-muted" style="padding:20px 0;text-align:center;">No revenue recorded in this period.</div>`;
+    } else {
+      const rPct = Math.round((retailAmt / totalMix) * 100);
+      const bPct = Math.round((barberAmt / totalMix) * 100);
+      const cPct = Math.max(0, 100 - rPct - bPct);
+
+      const R = 44;
+      const C = 2 * Math.PI * R;
+      const rLen = (retailAmt / totalMix) * C;
+      const bLen = (barberAmt / totalMix) * C;
+      const cLen = (chargingAmt / totalMix) * C;
+
+      mixWrap.innerHTML = `
+        <div class="donut-row">
+          <svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="Revenue Mix Donut Chart">
+            <circle cx="60" cy="60" r="${R}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="16" />
+            <circle cx="60" cy="60" r="${R}" fill="none" stroke="#D4AF37" stroke-width="16"
+              stroke-dasharray="${rLen.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="0" transform="rotate(-90 60 60)" />
+            <circle cx="60" cy="60" r="${R}" fill="none" stroke="#10B981" stroke-width="16"
+              stroke-dasharray="${bLen.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-rLen).toFixed(2)}" transform="rotate(-90 60 60)" />
+            <circle cx="60" cy="60" r="${R}" fill="none" stroke="#38BDF8" stroke-width="16"
+              stroke-dasharray="${cLen.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-(rLen + bLen)).toFixed(2)}" transform="rotate(-90 60 60)" />
+          </svg>
+          <div style="flex:1;min-width:160px;display:flex;flex-direction:column;gap:6px;font-size:0.84rem;">
+            <div style="display:flex;justify-content:space-between;">
+              <span><span class="legend-dot" style="background:var(--gold);"></span>Retail</span>
+              <strong class="font-mono">${rPct}% (${SVC.formatKes(retailAmt)})</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;">
+              <span><span class="legend-dot" style="background:var(--emerald);"></span>Barbershop</span>
+              <strong class="font-mono">${bPct}% (${SVC.formatKes(barberAmt)})</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;">
+              <span><span class="legend-dot" style="background:var(--info);"></span>Charging</span>
+              <strong class="font-mono">${cPct}% (${SVC.formatKes(chargingAmt)})</strong>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 3. Top Selling Retail Items in Period
+    const itemAgg = {};
+    rows.forEach(function (r) {
+      (r.retailItems || []).forEach(function (it) {
+        if (!itemAgg[it.itemId]) {
+          itemAgg[it.itemId] = { name: it.name, qty: 0, amount: 0 };
+        }
+        itemAgg[it.itemId].qty += Number(it.qty) || 0;
+        itemAgg[it.itemId].amount += Number(it.lineTotal) || 0;
+      });
+    });
+    const topItems = Object.values(itemAgg)
+      .sort(function (a, b) { return b.amount - a.amount; })
+      .slice(0, 4);
+
+    topWrap.innerHTML = topItems.length
+      ? `<div class="text-xs text-muted mb-1 font-semibold">Top Selling Stock Items (Period)</div>` +
+        topItems.map(function (it) {
+          return `<div style="display:flex;justify-content:space-between;font-size:0.82rem;padding:4px 0;border-bottom:1px solid var(--border-subtle);">
+            <span>${SVC.escapeHtml(it.name)} <span class="text-muted">(${SVC.roundQty(it.qty)})</span></span>
+            <span class="font-mono text-gold">${SVC.formatKes(it.amount)}</span>
+          </div>`;
+        }).join("")
+      : `<div class="text-xs text-muted">Top-selling retail items will appear here once sales are recorded.</div>`;
   }
 
   function renderReportsSection() {
@@ -213,6 +391,7 @@
     document.getElementById("rep-kpi-charging-qty").textContent = chargingCount + " phones charged";
 
     document.getElementById("rep-retail-margin").textContent = SVC.formatKes(SVC.roundMoney(retailAmt - retailCost));
+    renderCompanyCharts(rows, retailAmt, barberAmt, chargingAmt, res.label);
 
     const tbody = document.getElementById("admin-reports-tbody");
     if (!rows.length) {
@@ -255,13 +434,15 @@
 
   document.getElementById("filter-mode").addEventListener("change", function (e) {
     const mode = e.target.value;
+    document.getElementById("filter-week-wrap").classList.toggle("hidden", mode !== "week");
     document.getElementById("filter-day-wrap").classList.toggle("hidden", mode !== "day");
     document.getElementById("filter-month-wrap").classList.toggle("hidden", mode !== "month");
     document.getElementById("filter-year-wrap").classList.toggle("hidden", mode !== "year");
     renderReportsSection();
   });
-  ["filter-day", "filter-month", "filter-year"].forEach(function (id) {
-    document.getElementById(id).addEventListener("change", renderReportsSection);
+  ["filter-week", "filter-day", "filter-month", "filter-year"].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", renderReportsSection);
   });
 
   // ---------- Override Modal ----------

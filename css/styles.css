@@ -5,13 +5,13 @@
    ========================================================================== */
 
 :root {
-  --bg-base: #0F1115;
-  --bg-surface: #161920;
-  --bg-surface-elevated: #1D212B;
-  --bg-surface-hover: #242936;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --border-gold: rgba(212, 175, 55, 0.35);
+  --bg-base: #12161F;
+  --bg-surface: rgba(25, 30, 42, 0.88);
+  --bg-surface-elevated: rgba(34, 41, 56, 0.94);
+  --bg-surface-hover: rgba(44, 53, 72, 0.96);
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --border-gold: rgba(212, 175, 55, 0.42);
 
   --text-primary: #F8FAFC;
   --text-secondary: #94A3B8;
@@ -356,16 +356,88 @@ img {
 
 /* ---------- Cards ---------- */
 .card {
+  position: relative;
   background: var(--bg-surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 18px;
   box-shadow: var(--shadow-card);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .card-gold {
   border-color: var(--border-gold);
-  background: linear-gradient(180deg, rgba(212, 175, 55, 0.06) 0%, var(--bg-surface) 100%);
+  background: linear-gradient(160deg, rgba(212, 175, 55, 0.1) 0%, rgba(25, 30, 42, 0.92) 65%);
+}
+
+/* Dynamic Foreground Sweep for Retail & Operations */
+.retail-dynamic-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-gold);
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.14) 0%, rgba(16, 185, 129, 0.08) 50%, rgba(25, 30, 42, 0.95) 100%);
+}
+
+.retail-dynamic-hero::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -60%;
+  width: 55%;
+  height: 200%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent);
+  transform: rotate(22deg);
+  animation: foregroundShimmer 7s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes foregroundShimmer {
+  0% { left: -65%; }
+  45% { left: 135%; }
+  100% { left: 135%; }
+}
+
+.app-shell-bg {
+  position: relative;
+}
+
+.app-shell-bg > *:not(.animated-bg) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Admin Charts & Company Report Visuals ---------- */
+.chart-box {
+  background: rgba(15, 18, 26, 0.72);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin-top: 10px;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.donut-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
 }
 
 .card-header {
