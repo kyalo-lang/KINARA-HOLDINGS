@@ -592,11 +592,17 @@
       const batch = fbDb.batch();
       updates.forEach(function (u) {
         const ref = fbDb.collection("branches").doc(bId).collection("inventory").doc(u.id);
-        batch.update(ref, {
-          qty: roundQty(u.qty),
-          sellingPrice: roundMoney(u.sellingPrice),
-          updatedAt: global.firebase.firestore.FieldValue.serverTimestamp()
-        });
+        batch.set(
+          ref,
+          {
+            id: u.id,
+            branchId: bId,
+            qty: roundQty(u.qty),
+            sellingPrice: roundMoney(u.sellingPrice),
+            updatedAt: global.firebase.firestore.FieldValue.serverTimestamp()
+          },
+          { merge: true }
+        );
       });
       await batch.commit();
       return updates.length;

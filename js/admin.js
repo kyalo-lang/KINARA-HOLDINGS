@@ -796,6 +796,30 @@
           dirtyStockIds.add(id);
         }
       });
+      inp.addEventListener("change", async function () {
+        const id = inp.getAttribute("data-id");
+        const item = inventory.find(function (x) { return x.id === id; });
+        if (!item) return;
+        item.sellingPrice = Number(inp.value) || 0;
+        try {
+          await SVC.adminBatchUpdateInventory(activeBranchId, [
+            { id: id, sellingPrice: item.sellingPrice, qty: Number(item.qty) || 0 }
+          ]);
+          dirtyStockIds.delete(id);
+          const row = inp.closest("tr");
+          const cost = costsMap[id] || {};
+          const buy = Number(cost.buyingPrice) || 0;
+          if (row && row.children[5]) {
+            const margin = item.sellingPrice > 0 && buy > 0 ? SVC.roundMoney(item.sellingPrice - buy) : null;
+            const marginPct = margin !== null && buy > 0 ? Math.round((margin / buy) * 100) : null;
+            row.children[5].className = "font-mono text-xs " + (margin !== null && margin >= 0 ? "text-emerald" : "text-muted");
+            row.children[5].textContent = margin !== null ? SVC.formatKes(margin) + " (" + marginPct + "%)" : "Pending";
+          }
+          UI.showToast("Saved price for " + item.name, "success");
+        } catch (err) {
+          UI.showToast(err.message || "Could not save price.", "error");
+        }
+      });
     });
 
     tbody.querySelectorAll(".admin-qty-input").forEach(function (inp) {
@@ -805,6 +829,21 @@
         if (item) {
           item.qty = Number(inp.value) || 0;
           dirtyStockIds.add(id);
+        }
+      });
+      inp.addEventListener("change", async function () {
+        const id = inp.getAttribute("data-id");
+        const item = inventory.find(function (x) { return x.id === id; });
+        if (!item) return;
+        item.qty = Number(inp.value) || 0;
+        try {
+          await SVC.adminBatchUpdateInventory(activeBranchId, [
+            { id: id, sellingPrice: Number(item.sellingPrice) || 0, qty: item.qty }
+          ]);
+          dirtyStockIds.delete(id);
+          UI.showToast("Saved quantity for " + item.name, "success");
+        } catch (err) {
+          UI.showToast(err.message || "Could not save quantity.", "error");
         }
       });
     });
